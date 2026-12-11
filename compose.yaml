@@ -1,0 +1,63 @@
+name: grp-local
+x-app: &app
+  build: .
+  image: grp-local-app:0.4.2
+  environment: &app-env
+    DB_HOST: db
+    DB_PORT: '5432'
+    DB_NAME: grp
+    DB_USER: grp_app
+    DB_PASSWORD: ${APP_PASSWORD:?Run bash scripts/setup.sh first}
+    HOST_DB_PORT: '${DB_PORT:-5433}'
+    ORIGINALS_DIR: /data/originals
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: grp
+      POSTGRES_USER: grp_owner
+      POSTGRES_PASSWORD: ${OWNER_PASSWORD:?Run bash scripts/setup.sh first}
+      APP_PASSWORD: ${APP_PASSWORD:?Run bash scripts/setup.sh first}
+      VIEWER_PASSWORD: ${VIEWER_PASSWORD:?Run bash scripts/setup.sh first}
+    ports:
+      - '127.0.0.1:${DB_PORT:-5433}:5432'
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U grp_owner -d grp -h 127.0.0.1']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+  migrate:
+    <<: *app
+    environment:
+      <<: *app-env
+      DB_USER: grp_owner
+      DB_PASSWORD: ${OWNER_PASSWORD:?Run bash scripts/setup.sh first}
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ['alembic','upgrade','head']
+    restart: 'no'
+  app:
+    <<: *app
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - '127.0.0.1:${APP_PORT:-8000}:8000'
+    volumes:
+      - originals:/data/originals
+    healthcheck:
+      test: ['CMD','python','-c','import urllib.request; urllib.request.urlopen("http://127.0.0.1:8000/health",timeout=3).close()']
+      interval: 10s
+      timeout: 5s
+      retries: 8
+    restart: unless-stopped
+volumes:
+  db_data:
+  originals:
