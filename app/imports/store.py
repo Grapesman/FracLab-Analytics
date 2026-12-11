@@ -28,14 +28,17 @@ def existing(conn,digest):
     q=select(s.import_job.c.id,s.import_job.c.status,s.import_job.c.template).join(s.document_upload,s.document_upload.c.id==s.import_job.c.upload_id).join(s.document,s.document.c.id==s.document_upload.c.document_id).where(s.document.c.sha256==digest).order_by(s.import_job.c.id.desc()).limit(1)
     return conn.execute(q).mappings().first()
 
-def store(data,name,reprocess=False,purpose="auto"):
+def store(data,name,reprocess=False,purpose="auto",journal_only=False):
     fmt=detect_format(data);digest=sha256(data).hexdigest();name=Path(name.replace('\\','/')).name[:500]
     with engine().connect() as conn:
         old=existing(conn,digest)
-        if old and not reprocess:return {'duplicate':True,'job_id':old['id'],'status':old['status'],'template':old['template']}
+        if old and not reprocess:
+            if journal_only and old['template']!='journal':raise ValueError('В этот раздел можно загрузить только журнал регистрации.')
+            return {'duplicate':True,'job_id':old['id'],'status':old['status'],'template':old['template']}
     from .purpose import PURPOSES,compatible
     if purpose not in PURPOSES:raise ValueError('Неизвестное назначение.')
     result=analyze(data)
+    if journal_only and result.template!='journal':raise ValueError('В этот раздел можно загрузить только журнал регистрации.')
     if not compatible(purpose,result.template):result.issue(None,None,None,'purpose_mismatch','Выбранное назначение не соответствует распознанному шаблону; требуется уточнение.','warning')
     summary=result.summary();key=save_original(data,digest,fmt)
     with engine().begin() as conn:
@@ -44,10 +47,12 @@ def store(data,name,reprocess=False,purpose="auto"):
         if doc_id is None:
             doc_id=conn.execute(select(s.document.c.id).where(s.document.c.sha256==digest).with_for_update()).scalar_one()
             old=existing(conn,digest)
-            if old and not reprocess:return {'duplicate':True,'job_id':old['id'],'status':old['status'],'template':old['template']}
+            if old and not reprocess:
+                if journal_only and old['template']!='journal':raise ValueError('В этот раздел можно загрузить только журнал регистрации.')
+                return {'duplicate':True,'job_id':old['id'],'status':old['status'],'template':old['template']}
         upload=conn.execute(insert(s.document_upload).values(document_id=doc_id,original_name=name).returning(s.document_upload.c.id)).scalar_one()
         status='rejected' if summary['errors'] else 'validated'
-        job=conn.execute(insert(s.import_job).values(upload_id=upload,parser_version='0.4.2',template=result.template,status=status).returning(s.import_job.c.id)).scalar_one()
+        job=conn.execute(insert(s.import_job).values(upload_id=upload,parser_version='0.4.7',template=result.template,status=status).returning(s.import_job.c.id)).scalar_one()
         if purpose!='auto':conn.execute(insert(s.job_assignment).values(job_id=job,purpose=purpose,confirmed=False))
         buf=[]
         def add(target,payload,st='review'):

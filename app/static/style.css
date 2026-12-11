@@ -15,3 +15,97 @@
 
 /* Database maintenance and import catalog */
 .reset-zone{border:1px solid #e4b0b0}.reset-zone h3{color:#9e2b2b}.reset-success{border-color:#9cc8aa}.management-table td{white-space:normal;overflow-wrap:anywhere;vertical-align:middle}.management-table td:last-child{white-space:nowrap}.template-item{border-top:1px solid var(--line);padding:10px 0}.template-top{display:flex;align-items:center;justify-content:space-between;gap:12px}.template-top p{margin:4px 0}.download-link{display:inline-block;border:1px solid #b9cddd;border-radius:5px;padding:7px 10px;text-decoration:none;color:#205b8d;background:#fff;white-space:nowrap;font-size:13px}.download-link:hover{background:#e8f1fb}.template-columns{display:flex;flex-wrap:wrap;gap:5px}.template-columns span{font-size:12px;border:1px solid #d6e0ea;border-radius:4px;padding:4px 6px}.required-column{background:#eaf1f8;color:#244c70}.optional-column{color:#586c7a}.template-item h4{margin:10px 0 4px}#resetmodal{width:min(580px,94vw)}#reseterror{overflow-wrap:anywhere}#templateguide{max-height:48vh;overflow:auto}#templateguide>summary{position:sticky;top:0;background:#fff;padding:6px;z-index:1}.reset-success .hint{overflow-wrap:anywhere}
+
+/* v0.4.3: availability is informational, never disables navigation. */
+.tree-row.section-empty .node-label,.child-row.section-empty,.section-tile.section-empty {color:#73808d;}
+.section-empty .node-icon {filter:grayscale(1);opacity:.62;}
+.section-tile.section-empty {background:#f0f2f4;border-color:#dbe0e6;}
+/* Tree label weight indicates selection only; status controls color and marker. */
+.tree-row .node-label {font-weight:400;}
+.tree-row.selected .node-label {font-weight:600;}
+.section-warning .node-label,.section-warning strong,.section-marker {color:#91600b;}
+.section-marker {font-weight:bold;margin-left:auto;}
+.section-caption {display:block;font-size:11px;font-weight:400;color:#657383;}
+.section-empty-message {padding:12px;background:#eef1f4;border:1px solid #dce1e6;border-radius:6px;color:#526174;}
+.report-pdf-frame {display:block;width:100%;height:78vh;min-height:520px;border:1px solid #d3dae2;background:#f1f3f5;border-radius:6px;margin-top:12px;}
+.section-tile-text {display:flex;flex-direction:column;gap:4px;min-width:0;overflow-wrap:anywhere;}
+
+/* v0.4.4: single scrolling body, pinned header/footer, no nested queue scrollbar. */
+#importmodal{box-sizing:border-box;width:min(900px,94vw);max-height:88vh;max-height:88dvh;overflow:hidden;padding:0;}
+#importmodal[open]{display:flex;flex-direction:column;}
+#importmodal .dialog-head{flex:0 0 auto;padding:16px 20px;margin:0;border-bottom:1px solid var(--line);}
+#importmodal .import-body{min-height:0;overflow:auto;padding:16px 20px;}
+#importmodal .import-actions{flex:0 0 auto;padding:12px 20px;border-top:1px solid var(--line);background:#fff;flex-wrap:wrap;}
+#importmodal #iqueue{max-height:none;overflow:visible;}
+#importmodal .upload-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;}
+#importmodal .upload-name,#importmodal .upload-status{min-width:0;max-width:none;overflow-wrap:anywhere;}
+#importmodal .upload-row select{min-width:0;max-width:100%;width:100%;}
+#importmodal .upload-controls{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;}
+#importmodal .pdf-purpose{color:#943b36;font-weight:600;}
+#importmodal .import-result{padding:10px;border:1px solid var(--line);border-radius:6px;color:#24577b;}
+@media(max-width:600px){#importmodal .upload-row{grid-template-columns:1fr;}#importmodal .upload-controls{justify-content:flex-start;}}
+
+/* v0.4.5: clean unified import; real picker buttons and one scrolling area. */
+#importmodal{width:min(820px,94vw);max-height:90vh;max-height:90dvh;}
+#importmodal #dropzone{display:flex;flex-direction:column;align-items:center;gap:8px;padding:20px;margin:12px 0 16px;}
+.upload-cloud{width:44px;height:44px;color:#3478b9;}
+#importmodal #dropzone strong{font-size:16px;}#importmodal #dropzone .hint{margin:0;}
+.pick-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:3px;}
+.import-target{padding:14px;border:1px solid var(--line);border-radius:8px;background:#fff;margin-bottom:16px;}
+.target-head,.queue-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 8px;}
+.target-head h3,.queue-heading h3{margin:0;font-size:14px;}.target-auto{font-size:12px;color:#27577f;background:#e8f1fb;padding:3px 8px;border-radius:4px;}
+.import-target .hint{margin:8px 0 0;}.import-target .chart-check{margin-top:8px;}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+#importmodal .upload-row{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);padding:11px 0;}
+.file-cell{display:flex;align-items:center;gap:8px;min-width:0;font-weight:600;}.file-cell .node-icon{min-width:18px!important;flex:0 0 18px!important;}.pdf-file .node-icon svg{stroke:#b74747;}
+.queue-empty{font-size:13px;color:#65778a;padding:10px 0;margin:0;}.queue-heading .hint{margin:0;}
+.manual-advanced{margin:8px 0 12px;color:#526174;}.manual-advanced summary,.report-operation summary{cursor:pointer;font-weight:600;}.report-operation .link-form{margin-top:12px;}
+@media(max-width:600px){#importmodal .upload-row{grid-template-columns:1fr;}.target-head{flex-wrap:wrap;}}
+#importmodal #confirmrow[hidden],#importmodal #dropzone input[hidden]{display:none!important;}
+
+#importmodal .upload-complete{color:#26734c;}#importmodal .upload-problem{color:#a22d36;}
+
+/* v0.4.6: report-first workflow and visible suggested defaults. */
+#importgate{display:inline-flex;align-items:center}#importgate:focus-visible{outline:2px solid #2265a8;outline-offset:3px}#importgate button:disabled{pointer-events:none}#hreportdate.default-value,#htemp::placeholder{color:#738094;opacity:1}#hreportdate.default-value::-webkit-datetime-edit{color:#738094}.target-path{font-weight:600;color:#254d75;overflow-wrap:anywhere;margin:8px 0}.import-target select[hidden]{display:none}#confirmrow[hidden]{display:none}#istart{white-space:normal;max-width:100%;overflow-wrap:anywhere}.hierarchy-dialog small.hint{display:block;font-weight:400}
+
+/* Passport discrepancies are warnings, not successful validation. */
+.upload-warning{color:#946200;font-weight:600;overflow-wrap:anywhere;}
+.upload-controls{flex-wrap:wrap;}
+
+/* v0.4.8: clean water composition sheet */
+.water-panel{margin-top:12px;padding:22px;max-width:1200px}.water-source-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}.water-source{flex:1;min-width:180px;max-width:480px}.water-source label{display:block;font-weight:600;margin-bottom:6px}.water-download{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:8px 13px;border:1px solid #c5d6e8;border-radius:6px;background:#f3f8fd;color:#225c94;text-decoration:none;font-weight:600}.water-download:hover{background:#e2eefb}.water-review-note{font-size:12px;color:#60748a;margin:12px 0 18px}.water-warning{border:1px solid #ecd7b3;background:#fff9ef;border-radius:7px;margin:12px 0 20px;overflow:hidden}.water-warning summary,.water-issues summary{cursor:pointer;font-weight:600;padding:11px 14px}.water-warning summary{color:#86530d}.water-warning-body{padding:0 14px 12px}.water-warning-body p{margin:0 0 10px;color:#765a37;font-size:12px}.water-warning-body table{background:#fff;font-size:12px}.water-warning-body th{background:#f8ecd8}.water-warning-body th,.water-warning-body td{padding:6px 9px;overflow-wrap:anywhere}.water-table-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:17px 0 8px}.water-table-head .hint{margin:0}.water-table th:first-child{width:53%}.water-table th:nth-child(2){width:27%;text-align:right}.water-table td,.water-table th{padding:10px 12px}.water-table td:last-child,.water-table th:last-child{text-align:left}.water-table .water-value{font-weight:600;text-align:right}.water-issues .water-warning{margin:0 12px 12px}.water-issues{border:1px solid var(--line);border-radius:6px;margin-top:18px}.water-issue-body{padding:0 14px 12px}.water-issue-ok{color:#26734c;margin:0}.water-issue-body .hint{margin:8px 0 0}.water-table .invalid-record{background:#fff1f1}
+@media(max-width:600px){.water-panel{padding:14px}.water-source{max-width:none}.water-download{width:100%;justify-content:center}.water-warning-body{padding:0 8px 8px}.water-table td,.water-table th{padding:8px}}
+
+/* v0.5.0: unified engineering views and warning decisions */
+.clean-engineering-table th,.clean-engineering-table td{padding:10px 12px}.clean-engineering-table .water-value{font-weight:600}.clean-engineering-table:not(.water-table) th,.clean-engineering-table:not(.water-table) td{text-align:left}.water-warning-body h4{margin:12px 0 8px;color:#86530d}.pending-issues>summary{color:#946200}.blocked-issues>summary{color:#ac3030}.reviewed-issues{border-color:#a5d6b3;background:#f7fcf8}.reviewed-issues>summary,.reviewed-label{color:#26734c;font-weight:600}.reviewed-warning{border-color:#b9ddc4;background:#f0f9f2}.reviewed-warning .water-warning-body h4,.reviewed-warning .water-warning-body p{color:#26734c}.reviewed-warning .water-warning-body th{background:#e2f1e7}.issue-decision-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding:10px 14px}.issue-decision-actions .hint,.reviewed-label{margin-right:auto}.issue-decision-note{margin:0 14px 12px;color:#60748a;font-size:12px}.approve-warning{background:#26734c;color:#fff;border-color:#26734c}.approve-warning:hover{background:#195f3c}.section-reviewed .node-label,.section-reviewed strong,.section-reviewed .section-marker{color:#26734c}.section-reviewed .section-caption{color:#26734c}.section-reviewed .section-marker{font-weight:bold}.section-tile.section-reviewed{border-color:#b9ddc4;background:#f0f9f2}.water-issues .water-warning-body{padding-top:2px}.water-issues .invalid-record{background:#fff1f1}
+
+/* v0.5.1: clean available sections share the green visual status, not the audit decision. */
+.section-available .node-label,.section-available strong,.section-available .section-marker,.section-available .section-caption{color:#26734c}.section-tile.section-available{border-color:#b9ddc4;background:#f0f9f2}
+
+/* v0.5.2: use the whole work area; wrap long series and headers, not clip them. */
+main:has(.water-panel){padding:20px 16px;}
+.water-panel{width:100%;max-width:none;min-width:0;padding:16px;}
+.water-panel .engineering-wrap{width:100%;max-width:100%;}
+.water-panel .clean-engineering-table{width:100%;min-width:0;table-layout:auto;}
+.water-panel .clean-engineering-table th,.water-panel .clean-engineering-table td{min-width:0;max-width:none;white-space:normal;overflow-wrap:anywhere;padding:8px 7px;vertical-align:middle;}
+.water-panel .water-table th:first-child{width:53%}.water-panel .water-table th:nth-child(2){width:27%;}
+.engineering-source-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.engineering-wide{min-height:38px;}
+.documents-summary{border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin:10px 0;}
+.documents-summary p{margin:4px 0 0;font-size:12px;}
+.documents-summary.reviewed-issues{color:#26734c;border-color:#a5d6b3;}.documents-summary.pending-issues{color:#946200;background:#fff9ef;border-color:#ecd7b3;}.documents-summary.blocked-issues{color:#ac3030;background:#fff1f1;border-color:#e4b7b7;}
+.document-selected{background:#e8f1fb!important;}.document-select{padding:3px 6px;border:0;background:transparent;color:#225c94;text-decoration:underline;text-align:left;overflow-wrap:anywhere;max-width:100%;white-space:normal;}.document-status.clean,.document-status.reviewed{color:#26734c;}.document-status.pending{color:#946200;}.document-status.blocked{color:#ac3030;}.document-detail-title{margin:14px 0 0;font-size:14px;overflow-wrap:anywhere;}
+@media(max-width:900px){.water-panel{padding:10px;}main:has(.water-panel){padding:12px 8px;}.water-panel .clean-engineering-table th,.water-panel .clean-engineering-table td{padding:6px 4px;font-size:12px;}}
+
+/* v0.5.4: report-grouped upload history */
+.history-group{max-width:none;margin:12px 0;padding:0;overflow:hidden}
+.history-summary{display:flex;align-items:center;justify-content:space-between;gap:14px;cursor:pointer;padding:14px 16px;background:#f7f9fc;list-style:none}
+.history-summary::-webkit-details-marker{display:none}
+.history-title{display:flex;flex-direction:column;gap:5px;min-width:0;flex:1;position:relative;padding-left:18px;overflow-wrap:anywhere}
+.history-title:before{content:'▸';position:absolute;left:0;top:0;color:#356aa0}
+.history-group[open]>.history-summary .history-title:before{content:'▾'}
+.history-title small,.history-meta{font-size:12px;color:#586e86;font-weight:400}
+.history-meta{display:flex;flex-direction:column;align-items:flex-end;gap:5px;text-align:right;flex-shrink:0}
+.history-ok,.history-status.status-ok,.history-status.status-reviewed{color:#26734c}.history-attention,.history-status.status-warning{color:#946200}.history-status.status-error{color:#a12727}.history-status.status-pending{color:#66778a}
+.history-file{border-top:1px solid #dce5ef;padding:10px 16px}.history-file-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.history-file-name{display:flex;align-items:center;gap:8px;flex:1 1 270px;min-width:0;flex-wrap:wrap;overflow-wrap:anywhere}.history-file-name small{flex-basis:100%;padding-left:26px;color:#63788e}.history-file-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.history-download{display:inline-flex!important;margin:4px 8px 4px 0}.history-status{font-size:12px;font-weight:600}.history-file-issues{margin-top:8px;font-size:13px;border:1px solid #dce5ef;border-radius:5px;padding:8px 10px}.history-file-issues summary{cursor:pointer;color:#27476a;font-weight:600}.history-issue-body{padding-top:8px}.history-group>.hint{padding:0 16px}.history-group .tablewrap{max-width:100%}.history-group .tablewrap td{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:850px){.history-summary{align-items:flex-start;flex-direction:column}.history-meta{align-items:flex-start;text-align:left;padding-left:18px}.history-file-actions{width:100%}}

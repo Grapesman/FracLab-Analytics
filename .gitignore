@@ -1,0 +1,54 @@
+.env
+.env.*
+!.env.example
+__pycache__/
+.pytest_cache/
+.venv/
+*.pyc
+*.xlsx
+*.xls
+*.xlsm
+*.xlsb
+*.rar
+*.7z
+*.zip
+*.dump
+*.sql.gz
+backups/
+originals/
+private/
+.DS_Store
+
+# Local preview artifacts
+grp_preview.png
+.idea/
+
+# Laboratory source materials: publish only deliberately sanitized examples.
+*.pdf
+*.bmp
+*.png
+*.jpg
+*.jpeg
+*.tar.gz
+
+# Local patch backups and chart exports
+*.bak
+*.csv
+
+# Additional local files and data
+.env.local
+*.log
+*.sql
+*.db
+*.sqlite*
+*.pem
+*.key
+*.tar
+*.tgz
+*.p12
+*.pfx
+GRP_patch_backup_*/
+GRP_v*_patch/
+.vscode/
+.coverage
+htmlcov/

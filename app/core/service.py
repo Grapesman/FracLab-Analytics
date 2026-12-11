@@ -9,7 +9,7 @@ from .db import engine
 TABLES={'organization':s.organization,'field':s.field,'well':s.well,'operation':s.frac_operation,'report':s.lab_report}
 PARENTS={'field':('organization_id','organization'),'well':('field_id','field'),'operation':('well_id','well'),'report':('well_id','well')}
 LABELS={'organization':'Дочернее общество','field':'Месторождение','well':'Скважина','operation':'Операция ГРП','report':'Лабораторный отчёт'}
-CATEGORIES=[('water','Состав воды','water_sample'),('recipes','Рецептуры жидкостей','recipe'),('chem','Химические реагенты','recipe_component'),('hydration','Гидратация',None),('temperature','Вязкость от температуры',None),('sst','Устойчивость к сдвигу',None),('stability','Стабильность жидкости',None),('rcp','Испытания RCP',None),('experiments','Первичные измерения','experiment'),('documents','Исходные документы',None)]
+CATEGORIES=[('water','Состав воды','water_sample'),('recipes','Рецептуры жидкостей','recipe'),('chem','Химические реагенты','recipe_component'),('hydration','Гидратация',None),('temperature','Вязкость от температуры',None),('sst','Устойчивость к сдвигу',None),('stability','Стабильность жидкости',None),('rcp','Испытания RCP',None),('experiments','Первичные измерения','experiment'),('pdf','Лабораторный отчёт PDF',None),('documents','Исходные документы',None)]
 
 
 def clean(value, required=True):
@@ -119,9 +119,12 @@ def link_report(report_id, operation_id):
 
 
 def read_tree():
-    with engine().connect() as conn:
+    with engine().connect().execution_options(isolation_level="REPEATABLE READ") as conn:
         rows={k:[dict(r) for r in conn.execute(select(t).order_by(t.c.id)).mappings()] for k,t in TABLES.items()}
         counts={k:conn.execute(select(func.count()).select_from(t)).scalar_one() for k,t in {'journal':s.journal_test,'imports':s.import_job,'errors':s.issue,'measurements':s.measurement}.items()}
+        from app.imports.review import section_states
+        states=section_states(conn,[r['id'] for r in rows['report']])
+        for r in rows['report']:r['sections']=states[r['id']]
     return {'objects':rows,'counts':counts}
 
 

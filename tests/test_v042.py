@@ -105,7 +105,7 @@ def test_api_confirmation_templates(monkeypatch):
     c=TestClient(app);called=[];monkeypatch.setattr(dm,'reset',lambda counts:called.append(counts) or {'ok':True})
     assert c.post('/api/maintenance/reset',json={'confirmation':'да','counts':{}}).status_code==422 and called==[]
     assert c.post('/api/maintenance/reset',json={'confirmation':'ОЧИСТИТЬ GRP','counts':{}}).status_code==200 and called==[{}]
-    assert len(c.get('/api/import-templates').json())==10
+    assert len(c.get('/api/import-templates').json())==7
     r=c.get('/api/import-templates/report');assert r.status_code==200 and 'report.xlsx' in r.headers['content-disposition'];assert r.content[:2]==b'PK'
     assert c.get('/api/import-templates/bad').status_code==404
     assert c.get('/static/maintenance.js').status_code==200

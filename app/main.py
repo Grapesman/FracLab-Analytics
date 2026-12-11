@@ -11,7 +11,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app.core import service
 
 BASE=Path(__file__).parent
-app=FastAPI(title='ГРП | Информационно-аналитическая система',version='0.4.2',docs_url=None,redoc_url=None)
+app=FastAPI(title='ГРП | Информационно-аналитическая система',version='0.5.4',docs_url=None,redoc_url=None)
 app.add_middleware(TrustedHostMiddleware,allowed_hosts=['localhost','127.0.0.1','testserver'])
 app.mount('/static',StaticFiles(directory=BASE/'static'),name='static')
 templates=Jinja2Templates(directory=BASE/'templates')
@@ -34,6 +34,13 @@ class HierarchyInput(BaseModel):
     formation_temp_c:float|None=Field(default=None,allow_inf_nan=False)
     operation_key:str|None=Field(default=None,max_length=250)
     operation_date:date|None=None
+
+
+class ReportCreateInput(HierarchyInput):
+    pad:str=Field(min_length=1,max_length=250)
+    report_number:str=Field(min_length=1,max_length=250)
+    report_date:date
+    formation_temp_c:float=Field(default=89,ge=-273.15,allow_inf_nan=False)
 
 
 class LinkInput(BaseModel):
@@ -72,6 +79,14 @@ def create_hierarchy(data:HierarchyInput):
     except ValueError as e: raise HTTPException(422,str(e)) from e
 
 
+@app.post('/api/reports/create',status_code=201)
+def create_complete_report(data:ReportCreateInput):
+    if not data.pad.strip() or not data.report_number.strip():
+        raise HTTPException(422,'Заполните номер куста и номер отчёта.')
+    try:return {'objects':service.create_hierarchy(**data.model_dump())}
+    except ValueError as e:raise HTTPException(422,str(e)) from e
+
+
 @app.put('/api/reports/{report_id}/operation')
 def link(report_id:int,data:LinkInput):
     try: service.link_report(report_id,data.operation_id)
@@ -92,11 +107,12 @@ from app.imports import store as import_store
 from app.imports.reader import MAX_BYTES
 
 @app.post('/api/imports',status_code=201)
-def stage_excel(file:UploadFile=File(...),purpose:str=Form("auto")):
+def stage_excel(file:UploadFile=File(...),purpose:str=Form("auto"),journal_only:bool=Form(False)):
     try:
         from app.imports.purpose import PURPOSES
         if purpose not in PURPOSES:raise ValueError("Неизвестное назначение.")
         payload=file.file.read(MAX_BYTES+1)
+        if journal_only:return import_store.store(payload,file.filename or 'unnamed',purpose='journal',journal_only=True)
         return import_store.store(payload,file.filename or 'unnamed',purpose=purpose) if purpose!='auto' else import_store.store(payload,file.filename or 'unnamed')
     except (ValueError,ImportError) as e:
         raise HTTPException(422,str(e)) from e
@@ -110,6 +126,16 @@ def stage_excel(file:UploadFile=File(...),purpose:str=Form("auto")):
 @app.get('/api/imports')
 def import_jobs():return import_store.list_jobs()
 
+from app.core import upload_history
+
+@app.get('/api/upload-history')
+def upload_history_list():return upload_history.history()
+
+@app.get('/api/test-journals/{job_id}/rows')
+def test_journal_rows(job_id:int,offset:int=Query(0,ge=0),limit:int=Query(50,ge=1,le=200)):
+    try:return upload_history.journal_rows(job_id,offset,limit)
+    except ValueError as e:raise HTTPException(422,str(e)) from e
+
 @app.get('/api/imports/{job_id}')
 def import_details(job_id:int,kind:str='issues',offset:int=Query(0,ge=0),limit:int=Query(50,ge=1,le=200)):
     try:return import_store.details(job_id,kind,offset,limit)
@@ -121,6 +147,8 @@ class AssignmentInput(BaseModel):
     report_id:int|None=Field(default=None,gt=0)
     purpose:str='auto'
     confirmed:bool=False
+    preserve_existing:bool=False
+    allow_passport_mismatch:bool=False
 
 @app.get('/api/imports/{job_id}/assignment')
 def get_assignment(job_id:int):
@@ -132,6 +160,24 @@ def set_assignment(job_id:int,data:AssignmentInput):
     try:return review.assign(job_id,**data.model_dump())
     except ValueError as e:raise HTTPException(422,str(e)) from e
 
+@app.post('/api/imports/{job_id}/check-assignment')
+def check_assignment(job_id:int,data:AssignmentInput):
+    try:
+        args=(job_id,data.report_id,data.purpose,data.confirmed)
+        return review.check_assignment(*args,allow_passport_mismatch=True) if data.allow_passport_mismatch else review.check_assignment(*args)
+    except review.PassportMismatch as e:return {'ok':False,'passport_warning':str(e)}
+    except ValueError as e:raise HTTPException(422,str(e)) from e
+
+
+class PassportConfirm(BaseModel):
+    confirmed:bool=False
+
+@app.post('/api/imports/{job_id}/create-report')
+def create_report_from_passport(job_id:int,data:PassportConfirm):
+    if not data.confirmed:raise HTTPException(422,'Подтвердите реквизиты паспорта.')
+    try:return review.create_report_from_job(job_id)
+    except ValueError as e:raise HTTPException(422,str(e)) from e
+
 @app.get('/api/imports/{job_id}/issue-groups')
 def issue_groups(job_id:int):
     try:return review.groups(job_id)
@@ -140,6 +186,16 @@ def issue_groups(job_id:int):
 @app.get('/api/reports/{report_id}/preview/{category}')
 def preview(report_id:int,category:str,offset:int=Query(0,ge=0),limit:int=Query(50,ge=1,le=200),job_id:int|None=Query(None,gt=0)):
     return review.preview(report_id,category,offset,limit,job_id)
+
+class WarningReviewInput(BaseModel):
+    job_id:int=Field(gt=0)
+    decision:str
+    revision:str
+
+@app.post('/api/reports/{report_id}/warnings/{category}')
+def review_section_warning(report_id:int,category:str,data:WarningReviewInput):
+    try:return review.review_warning(report_id,category,data.job_id,data.decision,data.revision)
+    except ValueError as e:raise HTTPException(422,str(e)) from e
 
 @app.get('/api/connection')
 def connection():
@@ -166,11 +222,15 @@ class ChartInput(BaseModel):
     selected:list[str]|None=Field(default=None,max_length=1000)
     custom_mode:Literal['scatter','line']='scatter'
     source:str|None=Field(default=None,max_length=500)
+    breakdown_source:Literal['measurements','journal']='measurements'
 
 @app.post('/api/charts')
 def chart(data:ChartInput):
     params=data.model_dump();field=params.pop('field_id');report=params.pop('report_id')
-    try:return charts.build(charts.load(field,report),**params)
+    mode=params.pop('breakdown_source')
+    try:
+        if params['kind']=='breakdown' and mode=='journal':return charts.build_journal_breakdown(charts.journal_breakdown(field,report),params['threshold'])
+        return charts.build(charts.load(field,report),**params)
     except ValueError as e:raise HTTPException(422,str(e)) from e
 
 @app.get('/api/charts/catalog')
@@ -261,3 +321,43 @@ def import_template_download(key:str):
     try:filename,payload=import_templates.workbook(key)
     except ValueError as e:raise HTTPException(404,str(e)) from e
     return Response(payload,media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',headers={'Content-Disposition':"attachment; filename*=UTF-8''"+quote(filename,safe=''),'X-Content-Type-Options':'nosniff'})
+
+# PDF is an attachment to the exact report (well, date, revision), not an Excel import.
+from app.core import report_pdf
+
+@app.post('/api/import-pdf-check')
+def pdf_check(file:UploadFile=File(...)):
+    try:
+        payload=file.file.read(report_pdf.MAX_BYTES+1)
+        if len(payload)>report_pdf.MAX_BYTES:raise HTTPException(413,'PDF превышает 50 МиБ.')
+        return {'ok':True,'name':report_pdf.check_pdf(payload,file.filename)}
+    except ValueError as e:raise HTTPException(422,str(e)) from e
+    finally:file.file.close()
+
+
+@app.get('/api/reports/{report_id}/pdf')
+def pdf_info(report_id:int):
+    row=report_pdf.metadata(report_id)
+    return {'attached':bool(row), 'name':row['name'] if row else None,'size':row['byte_size'] if row else None}
+
+@app.post('/api/reports/{report_id}/pdf')
+def pdf_attach(report_id:int,file:UploadFile=File(...),replace:bool=Form(False)):
+    try:
+        payload=file.file.read(report_pdf.MAX_BYTES+1)
+        if len(payload)>report_pdf.MAX_BYTES:raise HTTPException(413,'PDF превышает 50 МиБ.')
+        return report_pdf.attach(report_id,payload,file.filename,replace)
+    except ValueError as e:raise HTTPException(422,str(e)) from e
+    finally:file.file.close()
+
+@app.get('/api/reports/{report_id}/pdf/view')
+def pdf_view(report_id:int,download:bool=False):
+    from urllib.parse import quote
+    try:name,payload=report_pdf.read(report_id)
+    except OSError as e:raise HTTPException(404,'PDF не найден.') from e
+    except ValueError as e:raise HTTPException(409,str(e)) from e
+    return Response(payload,media_type='application/pdf',headers={'Content-Disposition':('attachment' if download else 'inline')+"; filename*=UTF-8''"+quote(name,safe=''),'X-Content-Type-Options':'nosniff','Cache-Control':'no-store','Content-Security-Policy':"frame-ancestors 'self'"})
+
+@app.post('/api/reports/{report_id}/pdf/detach')
+def pdf_detach(report_id:int,data:DeleteInput):
+    try:return report_pdf.detach(report_id)
+    except ValueError as e:raise HTTPException(422,str(e)) from e

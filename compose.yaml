@@ -1,7 +1,7 @@
 name: grp-local
 x-app: &app
   build: .
-  image: grp-local-app:0.4.2
+  image: grp-local-app:0.5.4
   environment: &app-env
     DB_HOST: db
     DB_PORT: '5432'

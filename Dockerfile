@@ -8,6 +8,7 @@ COPY app app
 COPY alembic alembic
 COPY alembic.ini .
 COPY tests tests
+RUN chmod -R a+rX app alembic tests && chmod a+r alembic.ini
 USER grp
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -65,7 +65,11 @@ def load(field_id=None,report_id=None):
         if field_id:q=q.where(ff.c.id==field_id)
         jobs=c.execute(q.order_by(a.c.job_id).limit(301)).mappings().all()
         if len(jobs)>300:raise ValueError('Слишком много загрузок. Уточните фильтр.')
+        from app.imports.review import assignment_warnings
+        warnings=assignment_warnings(c,[job['job_id'] for job in jobs])
         notes=[];series=[];waters=[];total=0
+        for rid in sorted({job['report_id'] for job in jobs if job['job_id'] in warnings}):
+            notes.append(f'Отчёт ID {rid}: паспорт Excel отличается от реквизитов отчёта; расхождение подтверждено вручную. Используйте данные только после инженерной сверки.')
         for job in jobs:
             jid=job['job_id'];p=t.c.job_id==jid
             summary=c.execute(select(t.c.value).where(p,t.c.target=='summary')).scalars().first()
@@ -187,3 +191,51 @@ def build(data,kind,confirmed_brookfield=False,threshold=None,hold=None,x=None,y
     if kind=='breakdown' and not confirmed_brookfield:notes.append('Brookfield: для расчёта распада сначала подтвердите единицы и интервал.')
     if not out:notes.append('Нет подходящих данных для выбранного графика. Проверьте назначение, привязку, единицы и журнал ошибок.')
     return {'axes':axes,'curves':out,'records':records,'notes':list(dict.fromkeys(notes)),'catalog':[{'id':series_id(s),'label':label(s),'purpose':s['purpose'],'report_id':s['report_id'],'target':s['target'],'fields':sorted({k for r in s['rows'] for k,v in r['values'].items() if k in FIELDS and number(v)})} for i,s in enumerate(data['series'])],'fields':FIELDS}
+
+
+def journal_breakdown(field_id=None,report_id=None):
+    """Read registered times from validated journal uploads, independently of measurement curves.
+    Report filtering matches exact organization/field/well/pad/date, not an inferred report number.
+    The chart labels every row with its source. No merging overlapping journals.
+    """
+    j,u,t,rr,ww,ff,oo=s.import_job,s.document_upload,s.candidate,s.lab_report,s.well,s.field,s.organization
+    with engine().connect().execution_options(isolation_level='REPEATABLE READ') as c:
+        q=select(oo.c.name.label('organization'),ff.c.name.label('field'),ww.c.number.label('well'),ww.c.pad,rr.c.report_date,rr.c.report_number).select_from(rr).join(ww,ww.c.id==rr.c.well_id).join(ff,ff.c.id==ww.c.field_id).join(oo,oo.c.id==ff.c.organization_id)
+        if report_id:q=q.where(rr.c.id==report_id)
+        if field_id:q=q.where(ff.c.id==field_id)
+        scope=c.execute(q).mappings().all() if report_id else []
+        fields=c.execute(select(oo.c.name,ff.c.name).select_from(ff).join(oo,oo.c.id==ff.c.organization_id).where(ff.c.id==field_id)).all() if field_id else []
+        if report_id and not scope:return {'rows':[],'notes':['Выбранный отчёт не найден в области поиска.']}
+        jobs=c.execute(select(j.c.id,u.c.original_name).join(u,u.c.id==j.c.upload_id).where(j.c.template=='journal',j.c.status=='validated').order_by(j.c.id)).all()
+        rows=[];notes=[];scanned=0
+        for jid,name in jobs:
+            p=t.c.job_id==jid
+            summary=c.execute(select(t.c.value).where(p,t.c.target=='summary')).scalars().first()
+            actual=c.execute(select(func.count()).select_from(t).where(p,t.c.target.not_in(['summary','raw_sheet_row','validation_issue']))).scalar_one()
+            if not summary or summary.get('candidates')!=actual:
+                notes.append(f'Журнал №{jid}: расхождение количества записей; исключён.');continue
+            for r in c.execute(select(t.c.value).where(p,t.c.target=='journal').order_by(t.c.id)).scalars():
+                scanned+=1
+                if scanned>100000:raise ValueError('Более 100 000 строк журналов. Используйте отдельный проверенный журнал.')
+                if r.get('status')=='error':continue
+                v=r.get('values',{})
+                if report_id and not any(all(v.get(k) is not None and str(v[k]).strip().casefold()==str(ref[k]).strip().casefold() for k in ('organization','field','well','pad')) and v.get('test_date')==str(ref['report_date']) for ref in scope):continue
+                if field_id and not any(str(v.get('organization','')).strip().casefold()==str(o).strip().casefold() and str(v.get('field','')).strip().casefold()==str(f).strip().casefold() for o,f in fields):continue
+                if any(number(v.get(f'времядо{n}сп(мин)')) for n in (600,400,200,100)):
+                    rows.append({'job_id':jid,'original_name':name,'sheet':r['sheet'],'row':r['row'],'values':v})
+    if report_id:notes.append('Журнал: отбор по точному совпадению ДО, месторождения, скважины, куста и даты испытания. Это не подтверждённая привязка номера отчёта; номера тестов показываются отдельно.')
+    return {'rows':rows,'notes':notes}
+
+
+def build_journal_breakdown(data,threshold):
+    if threshold not in (600,400,200,100):raise ValueError('Для журнала выберите порог 600, 400, 200 или 100 сП.')
+    records=[];curves=[];notes=list(data['notes'])
+    for r in data['rows']:
+        v=r['values'];val=v.get(f'времядо{int(threshold)}сп(мин)')
+        label=f"скв. {v.get('well','—')} · тест {v.get('test_number','—')} · {v.get('series') or v.get('test_type') or 'испытание'} · загрузка №{r['job_id']} / {r['sheet']} / строка {r['row']}"
+        records.append({'series':label,'break_min':val,'threshold':threshold,'method':'зарегистрировано в журнале','status':'Есть значение' if number(val) else 'Не указано','date':v.get('test_date'),'original_name':r['original_name'],'sheet':r['sheet'],'row':r['row']})
+        if number(val) and val>=0:curves.append({'label':label,'points':[[label,val,r['row']]],'axis':'left','mode':'bar','group':len(curves)})
+    if len(curves)>100:raise ValueError('Более 100 испытаний. Выберите месторождение или отчёт.')
+    notes.append('Значения перенесены из журнала без пересчёта. Режимы и критерий достижения порога сверяйте с методикой лаборатории; совпадающие тесты из разных журналов не объединяются автоматически.')
+    if not curves:notes.append('Нет зарегистрированных времён для этого порога и области поиска.')
+    return {'axes':['Рецептура / испытание','Время до порога, мин',None,None],'curves':curves,'records':records,'notes':notes,'catalog':[],'fields':FIELDS}

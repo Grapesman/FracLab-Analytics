@@ -71,6 +71,7 @@ M[norm('Скорость сдвига, с⁻¹')]=M[norm('Скорость сд�
 
 def journal_rule(v):
     n=norm(v);r=J.get(n)
+    if n==norm('Серия / рецептура'):return rule('series','text')
     if r:return r
     if re.fullmatch(r'времядо\d+сп\(мин\)',n):return rule(n,minimum=0,unit='min')
     if n.startswith('вязкостьлинейногогеля') and n.endswith(('ср','сп','cp')):return rule(n,minimum=0,unit='cP')

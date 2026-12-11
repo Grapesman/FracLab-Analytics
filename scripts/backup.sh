@@ -12,7 +12,7 @@ if [[ "${GRP_BACKUP_KEEP_STOPPED:-0}" != 1 ]]; then
   trap 'docker compose start app >/dev/null || true' EXIT
 fi
 docker compose exec -T db pg_dump -U grp_owner -d grp -Fc > "$dir/database.dump"
-docker compose run -T --rm --no-deps --entrypoint tar app -C /data/originals -czf - . > "$dir/originals.tar.gz"
+docker compose run -T --rm --no-deps --no-build --pull never --entrypoint tar app -C /data/originals -czf - . > "$dir/originals.tar.gz"
 # Verify readability and checksums before declaring success.
 docker compose exec -T db pg_restore -l < "$dir/database.dump" > /dev/null
 tar -tzf "$dir/originals.tar.gz" > /dev/null
