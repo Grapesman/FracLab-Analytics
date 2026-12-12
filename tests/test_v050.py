@@ -12,12 +12,14 @@ REV=ROW['updated_at'].isoformat()
 
 def test_decisions_are_per_source_section_revision():
     ds={(5,9,'water',REV):'approved',(5,9,'chem',REV):'skipped'}
-    assert review.warning_state(ROW,{},MISMATCH,True,'water',ds)['decision']=='approved'
-    assert review.warning_state(ROW,{},MISMATCH,True,'chem',ds)['decision']=='skipped'
-    assert review.warning_state(ROW,{},MISMATCH,True,'recipes',ds)['decision'] is None
+    assert review.warning_state(ROW,{'warnings':1},{},True,'water',ds)['decision']=='approved'
+    assert review.warning_state(ROW,{'warnings':1},{},True,'chem',ds)['decision']=='skipped'
+    assert review.warning_state(ROW,{'warnings':1},{},True,'recipes',ds)['decision'] is None
     assert review.warning_state({**ROW,'report_id':10},{},MISMATCH,True,'water',ds)['decision'] is None
     assert review.warning_state({**ROW,'updated_at':datetime(2026,1,2,tzinfo=timezone.utc)},{},MISMATCH,True,'water',ds)['decision'] is None
     assert review.warning_state({**ROW,'job_id':6},{},MISMATCH,True,'water',ds)['decision'] is None
+    # Old section acknowledgement cannot resolve an identity discrepancy.
+    assert review.warning_state(ROW,{},MISMATCH,True,'water',ds)['decision'] is None
 
 def test_errors_and_integrity_cannot_be_approved():
     ds={(5,9,'water',REV):'approved'}
@@ -61,14 +63,14 @@ def test_warning_decision_persistence_postgres(monkeypatch):
         try:
             monkeypatch.setattr(review,'engine',lambda:Proxy())
             from datetime import date
-            passport={'client':token,'field':token,'well':'701','pad':'15','report_number':'90','test_date':'2024-07-23'}
-            rid=service.write_hierarchy(conn,{**review.hierarchy_values(passport),'report_date':date(2024,7,24)})['report']['id']
+            passport={'client':token,'field':token,'well':'701','pad':'7','report_number':'90','test_date':'2024-07-23'}
+            rid=service.write_hierarchy(conn,{**review.hierarchy_values(passport),'report_date':date(2024,7,23)})['report']['id']
             def add(t,**kw):return conn.execute(insert(t).values(**kw).returning(t.c.id)).scalar_one()
             digest=sha256(token.encode()).hexdigest()
             doc=add(s.document,sha256=digest,byte_size=1,format='xlsx',storage_key=digest+'.xlsx')
             up=add(s.document_upload,document_id=doc,original_name='report.xlsx')
             job=add(s.import_job,upload_id=up,status='validated',template='report_modern')
-            add(s.candidate,job_id=job,target='summary',value={'candidates':3,'warnings':0,'errors':0},status='review')
+            add(s.candidate,job_id=job,target='summary',value={'candidates':3,'warnings':1,'errors':0},status='review')
             for target,values in [('report_passport',passport),('water',{'name':'pH','value':6.8}),('recipe',{'name':'R','value':{'min':1,'max':2}})]:
                 add(s.candidate,job_id=job,target=target,value={'target':target,'values':values,'status':'review'},status='review')
             review.assign(job,rid,'report',True,True,True)
@@ -82,7 +84,7 @@ def test_warning_decision_persistence_postgres(monkeypatch):
             review.review_warning(rid,'water',job,'skipped',st['revision'])
             assert review.preview(rid,'water')['documents'][0]['warning_review']['decision']=='skipped'
             assert conn.execute(select(func.count()).select_from(s.lab_result)).scalar_one()==before
-            assert review.assignment_warnings(conn,[job])[job]
+            assert not review.assignment_warnings(conn,[job]).get(job)
             assert review.section_states(conn,[rid])[rid]['documents']['state']=='warning'
             for cat in ('recipes','chem'):
                 state=review.preview(rid,cat)['documents'][0]['warning_review']
@@ -97,16 +99,16 @@ def test_document_status_reuses_only_all_populated_section_decisions():
     row={**ROW,'purpose':'report'}
     counts={'report_passport':1,'water':9,'recipe':7}
     ds={(5,9,cat,REV):'approved' for cat in ('water','recipes')}
-    pending=review.document_warning_state(row,{},MISMATCH,True,counts,ds)
+    pending=review.document_warning_state(row,{'warnings':1},{},True,counts,ds)
     assert pending['can_review'] and not pending['resolved_by_sections']
     ds[(5,9,'chem',REV)]='skipped'
-    done=review.document_warning_state(row,{},MISMATCH,True,counts,ds)
+    done=review.document_warning_state(row,{'warnings':1},{},True,counts,ds)
     assert done['resolved_by_sections'] and not done['can_review'] and done['decision'] is None
-    assert review.document_warning_state(row,{},MISMATCH,False,counts,ds)['blocked']
-    assert not review.document_warning_state(row,{'errors':1},MISMATCH,True,counts,ds)['resolved_by_sections']
-    assert not review.document_warning_state(row,{},MISMATCH,True,{'report_passport':1},ds)['resolved_by_sections']
-    assert not review.document_warning_state(row,{},MISMATCH,True,{**counts,'hydration_curve':17},ds)['resolved_by_sections']
+    assert review.document_warning_state(row,{'warnings':1},{},False,counts,ds)['blocked']
+    assert not review.document_warning_state(row,{'errors':1},{},True,counts,ds)['resolved_by_sections']
+    assert not review.document_warning_state(row,{'warnings':1},{},True,{'report_passport':1},ds)['resolved_by_sections']
+    assert not review.document_warning_state(row,{'warnings':1},{},True,{**counts,'hydration_curve':17},ds)['resolved_by_sections']
     ds[(5,9,'documents',REV)]='approved'
-    explicit=review.document_warning_state(row,{},MISMATCH,True,counts,ds)
+    explicit=review.document_warning_state(row,{'warnings':1},{},True,counts,ds)
     assert explicit['decision']=='approved' and not explicit['resolved_by_sections']
-    assert not review.document_warning_state({**row,'report_id':10},{},MISMATCH,True,counts,ds)['resolved_by_sections']
+    assert not review.document_warning_state({**row,'report_id':10},{'warnings':1},{},True,counts,ds)['resolved_by_sections']

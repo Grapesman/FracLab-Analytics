@@ -66,7 +66,7 @@ def test_history_postgres_excel_pdf_journal_and_warning(monkeypatch):
             did=add(s.document,sha256=digest,byte_size=1,format=fmt,storage_key=digest+'.'+fmt)
             return did,add(s.document_upload,document_id=did,original_name=name,created_at=D)
         try:
-            org=add(s.organization,name=token);field=add(s.field,organization_id=org,name=token);well=add(s.well,field_id=field,number='701',pad='15')
+            org=add(s.organization,name=token);field=add(s.field,organization_id=org,name=token);well=add(s.well,field_id=field,number='701',pad='7')
             pdf,_=doc('report.pdf','pdf');rid=add(s.lab_report,well_id=well,report_number='90',report_date=date(2024,7,23),document_id=pdf)
             add(s.event,actor='local_user',action='attach_report_pdf',entity='report',entity_id=rid,occurred_at=D.replace(hour=13),details={'after':pdf,'name':'report-specific.pdf'})
             _,up=doc('report.xlsx','xlsx');jid=add(s.import_job,upload_id=up,status='validated',template='report_modern')
@@ -81,6 +81,8 @@ def test_history_postgres_excel_pdf_journal_and_warning(monkeypatch):
             assert len(g['files'])==2 and g['files'][0]['name']=='report-specific.pdf' and g['files'][1]['state']=='warning'
             assert g['uploaded_at']==D.replace(hour=13) and g['attention']==1
             add(s.event,actor='local_user',action='review_section_warning',entity='import_job',entity_id=jid,details={'report_id':rid,'category':'water','revision':D.isoformat(),'decision':'approved'})
+            g=next(g for g in h.history()['groups'] if g['report_id']==rid);assert g['files'][1]['state']=='warning' and g['attention']==1
+            add(s.event,actor='local_user',action='choose_report_passport',entity='import_job',entity_id=jid,details={'report_id':rid,'revision':D.isoformat(),'source':'manual'})
             g=next(g for g in h.history()['groups'] if g['report_id']==rid);assert g['files'][1]['state']=='reviewed' and g['attention']==0
             assert h.journal_rows(jj,0,50)['total']==1
             assert any(g['kind']=='journal' and g['files'][0]['job_id']==jj for g in out['groups'])

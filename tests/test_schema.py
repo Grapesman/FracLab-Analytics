@@ -14,6 +14,8 @@ def test_schemas_and_model_migration_agree():
         # The immutable initial migration predates the additive 0006 note columns.
         if t.name in ('well','frac_operation'):
             ddl='\n'.join(line for line in ddl.splitlines() if line.strip() not in ('description TEXT,','operations_description TEXT,'))
+        if t.name in ('organization','field','well','lab_report'):
+            ddl='\n'.join(line for line in ddl.splitlines() if line.strip()!='display_name TEXT,')
         assert ddl in sql
     assert len(metadata.tables)==24
 

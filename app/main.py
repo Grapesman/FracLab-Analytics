@@ -11,7 +11,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app.core import service
 
 BASE=Path(__file__).parent
-app=FastAPI(title='ГРП | Информационно-аналитическая система',version='0.5.4',docs_url=None,redoc_url=None)
+app=FastAPI(title='ГРП | Информационно-аналитическая система',version='0.6.3',docs_url=None,redoc_url=None)
 app.add_middleware(TrustedHostMiddleware,allowed_hosts=['localhost','127.0.0.1','testserver'])
 app.mount('/static',StaticFiles(directory=BASE/'static'),name='static')
 templates=Jinja2Templates(directory=BASE/'templates')
@@ -52,7 +52,7 @@ def integrity_error(request,exc):
 
 @app.exception_handler(SQLAlchemyError)
 def database_error(request,exc):
-    log.error('Ошибка PostgreSQL: %s',type(exc).__name__)
+    log.error('Ошибка PostgreSQL: %s; SQLSTATE=%s; route=%s',type(exc).__name__,getattr(getattr(exc,'orig',None),'sqlstate',None),request.url.path)
     return JSONResponse(status_code=503,content={'detail':'Ошибка PostgreSQL. Проверьте подключение и журнал контейнера.'})
 
 @app.get('/',response_class=HTMLResponse)
@@ -197,6 +197,18 @@ def review_section_warning(report_id:int,category:str,data:WarningReviewInput):
     try:return review.review_warning(report_id,category,data.job_id,data.decision,data.revision)
     except ValueError as e:raise HTTPException(422,str(e)) from e
 
+class PassportChoiceInput(BaseModel):
+    job_id:int=Field(gt=0)
+    source:str
+    revision:str
+    previous:str|None=None
+
+@app.post('/api/reports/{report_id}/passport-choice')
+def choose_passport(report_id:int,data:PassportChoiceInput):
+    from app.core import passport_choice
+    try:return passport_choice.save(report_id,data.job_id,data.source,data.revision,data.previous)
+    except ValueError as e:raise HTTPException(422,str(e)) from e
+
 @app.get('/api/connection')
 def connection():
     port=int(os.environ.get('HOST_DB_PORT','5433'))
@@ -265,6 +277,20 @@ def note(kind:str,object_id:int,data:NoteInput):
     try:return service.save_note(kind,object_id,**data.model_dump())
     except ValueError as e:raise HTTPException(422,str(e)) from e
 
+
+@app.get('/api/reports/{report_id}/documents/archive')
+def documents_archive(report_id:int):
+    from app.core import document_bundle
+    from fastapi.responses import StreamingResponse
+    from urllib.parse import quote
+    try:name,archive=document_bundle.build(report_id)
+    except OSError as e:raise HTTPException(404,'Один из оригиналов отсутствует или нет прикреплённых документов.') from e
+    except ValueError as e:raise HTTPException(409,str(e)) from e
+    def chunks():
+        try:
+            while chunk:=archive.read(1024*1024):yield chunk
+        finally:archive.close()
+    return StreamingResponse(chunks(),media_type='application/zip',headers={'Content-Disposition':"attachment; filename*=UTF-8''"+quote(name,safe=''),'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
 
 @app.get('/api/imports/{job_id}/original')
 def original(job_id:int):
@@ -361,3 +387,26 @@ def pdf_view(report_id:int,download:bool=False):
 def pdf_detach(report_id:int,data:DeleteInput):
     try:return report_pdf.detach(report_id)
     except ValueError as e:raise HTTPException(422,str(e)) from e
+
+
+class DisplayNameInput(BaseModel):
+    value:str=Field(max_length=250)
+
+@app.put('/api/objects/{kind}/{object_id}/display-name')
+def display_name(kind:str,object_id:int,data:DisplayNameInput):
+    try:return service.save_display_name(kind,object_id,data.value)
+    except ValueError as e:raise HTTPException(422,str(e)) from e
+
+@app.get('/api/objects/{kind}/{object_id}/empty-branch')
+def empty_branch(kind:str,object_id:int):
+    try:return maintenance.preview_empty_branch(kind,object_id)
+    except ValueError as e:raise HTTPException(422,str(e)) from e
+
+class BranchDeleteInput(DeleteInput):
+    token:str=Field(pattern=r'^[0-9a-f]{64}$')
+
+@app.post('/api/objects/{kind}/{object_id}/delete-empty-branch')
+def remove_empty_branch(kind:str,object_id:int,data:BranchDeleteInput):
+    try:return maintenance.delete_empty_branch(kind,object_id,data.token)
+    except IntegrityError as e:raise HTTPException(409,'В ветке есть связанные данные. Ничего не удалено.') from e
+    except ValueError as e:raise HTTPException(409,str(e)) from e

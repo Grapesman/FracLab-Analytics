@@ -69,7 +69,7 @@ def load(field_id=None,report_id=None):
         warnings=assignment_warnings(c,[job['job_id'] for job in jobs])
         notes=[];series=[];waters=[];total=0
         for rid in sorted({job['report_id'] for job in jobs if job['job_id'] in warnings}):
-            notes.append(f'Отчёт ID {rid}: паспорт Excel отличается от реквизитов отчёта; расхождение подтверждено вручную. Используйте данные только после инженерной сверки.')
+            notes.append(f'Отчёт ID {rid}: в истории импорта есть расхождения паспорта Excel и реквизитов отчёта. Проверьте выбранные параметры и измерения перед инженерным применением.')
         for job in jobs:
             jid=job['job_id'];p=t.c.job_id==jid
             summary=c.execute(select(t.c.value).where(p,t.c.target=='summary')).scalars().first()

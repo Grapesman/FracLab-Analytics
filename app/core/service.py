@@ -164,3 +164,19 @@ def save_note(kind,object_id,field,value):
             c.execute(update(t).where(t.c.id==object_id).values({field:value}))
             _audit(c,kind,object_id,'edit_note',{'field':field,'before':old[0],'after':value})
     return {'ok':True}
+
+
+DISPLAY_KINDS={'organization','field','well','report'}
+
+def save_display_name(kind,object_id,value):
+    """Change only the presentation label. Empty input restores canonical display."""
+    if kind not in DISPLAY_KINDS:raise ValueError('Этот объект не поддерживает пользовательское название.')
+    value=clean(value,False)
+    t=TABLES[kind]
+    with engine().begin() as c:
+        row=c.execute(select(t.c.display_name).where(t.c.id==object_id).with_for_update()).first()
+        if row is None:raise ValueError('Объект не найден.')
+        if row[0]!=value:
+            c.execute(update(t).where(t.c.id==object_id).values(display_name=value))
+            _audit(c,kind,object_id,'edit_display_name',{'before':row[0],'after':value})
+    return {'ok':True,'display_name':value}

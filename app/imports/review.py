@@ -145,6 +145,15 @@ def warning_decisions(c,job_ids):
     return out
 
 
+def passport_decisions(c,rows,decisions):
+    from app.core.passport_choice import choices,current_choice
+    found=choices(c,[r['job_id'] for r in rows])
+    for row in rows:
+        choice=current_choice(row,found)
+        if choice:decisions[(row['job_id'],row['report_id'],'passport',row['updated_at'].isoformat())]=choice
+    return found
+
+
 def warning_state(row,summary,mismatch,ok,category,decisions):
     revision=row['updated_at'].isoformat()
     warnings=int(summary.get('warnings',0));errors=int(summary.get('errors',0))
@@ -152,7 +161,11 @@ def warning_state(row,summary,mismatch,ok,category,decisions):
     has_warning=bool(warnings or mismatch)
     decision=decisions.get((row['job_id'],row['report_id'],category,revision)) if has_warning and not blocked else None
     if decision not in ('approved','skipped'):decision=None
-    return {'revision':revision,'warning_count':warnings,'error_count':errors,'can_review':has_warning and not blocked,'decision':decision,'blocked':blocked}
+    choice=decisions.get((row['job_id'],row['report_id'],'passport',revision))
+    if mismatch and not blocked:
+        if not choice:decision=None
+        elif not warnings:decision='approved'
+    return {'passport_choice':choice if mismatch and not blocked else None,'revision':revision,'warning_count':warnings,'error_count':errors,'can_review':has_warning and not blocked,'decision':decision,'blocked':blocked}
 
 
 
@@ -181,7 +194,12 @@ def review_warning(report_id,category,job,decision,revision):
         _check_integrity(c,job)
         summary=c.execute(select(t.c.value).where(t.c.job_id==job,t.c.target=='summary')).scalar_one()
         if category!='documents' and not c.execute(select(t.c.id).where(t.c.job_id==job,t.c.target.in_(TARGETS[category])).limit(1)).first():raise ValueError('Нет данных для этого раздела.')
-        state=warning_state(row,summary,assignment_warnings(c,[job]).get(job,{}),True,category,warning_decisions(c,[job]))
+        mismatches=assignment_warnings(c,[job]).get(job,{})
+        decisions=warning_decisions(c,[job])
+        passport_decisions(c,[row],decisions)
+        state=warning_state(row,summary,mismatches,True,category,decisions)
+        if mismatches and (not state['passport_choice'] or not state['warning_count']):
+            raise ValueError('Сначала утвердите параметры отчёта. Отдельно можно обработать предупреждения формата.')
         if revision!=state['revision']:raise ValueError('Привязка изменилась. Обновите раздел.')
         if not state['can_review']:raise ValueError('Нет предупреждений для обработки либо имеются блокирующие ошибки.')
         if state['decision']!=decision:
@@ -197,6 +215,7 @@ def preview(report_id,category,offset=0,limit=50,job_id=None):
         warnings=assignment_warnings(c,[d['job_id'] for d in docs])
         for d in docs:d['passport_mismatch']=warnings.get(d['job_id'],{})
         decisions=warning_decisions(c,[d['job_id'] for d in docs])
+        passport_decisions(c,docs,decisions)
         if category not in (*TARGETS,'documents'):return {'documents':[],'rows':[],'total':0}
         docs=[d for d in docs if routes(d['purpose'],category)]
         # Never silently hide old integrity failures: skip affected candidate rows and report why.
@@ -238,6 +257,7 @@ def section_states(c,report_ids):
     ids=[r['job_id'] for r in jobs]
     warnings=assignment_warnings(c,ids)
     decisions=warning_decisions(c,ids)
+    passport_decisions(c,jobs,decisions)
     totals=defaultdict(dict);summaries={}
     if ids:
         for jid,target,n in c.execute(select(t.c.job_id,t.c.target,func.count()).where(t.c.job_id.in_(ids),t.c.target.not_in(['summary','raw_sheet_row','validation_issue'])).group_by(t.c.job_id,t.c.target)):
@@ -262,7 +282,9 @@ def section_states(c,report_ids):
         for rid,n in c.execute(select(tbl.c.report_id,func.count()).where(tbl.c.report_id.in_(report_ids)).group_by(tbl.c.report_id)):mark(rid,category,n)
     for rid,n in c.execute(select(s.recipe.c.report_id,func.count()).select_from(s.recipe).join(s.recipe_component,s.recipe_component.c.recipe_id==s.recipe.c.id).where(s.recipe.c.report_id.in_(report_ids)).group_by(s.recipe.c.report_id)):mark(rid,'chem',n)
     for rid,fmt in c.execute(select(s.lab_report.c.id,s.document.c.format).join(s.document,s.document.c.id==s.lab_report.c.document_id).where(s.lab_report.c.id.in_(report_ids))):
-        if fmt=='pdf':mark(rid,'pdf',1)
+        if fmt=='pdf':
+            mark(rid,'pdf',1)
+            mark(rid,'documents',1)
     return states
 
 

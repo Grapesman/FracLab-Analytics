@@ -44,6 +44,7 @@ def history():
         for jid,severity,n in c.execute(select(s.issue.c.job_id,s.issue.c.severity,func.count()).group_by(s.issue.c.job_id,s.issue.c.severity)):
             issue_counts.setdefault(jid,{})[severity]=n
         mismatches=review.assignment_warnings(c,ids);decisions=review.warning_decisions(c,ids)
+        review.passport_decisions(c,[row for row in jobs if row['confirmed'] and row['report_id'] and row['updated_at']],decisions)
         files=[]
         for row in jobs:
             jid=row['job_id'];summary=summaries.get(jid) or {};ct=counts.get(jid,{})

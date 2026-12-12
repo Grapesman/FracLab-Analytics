@@ -2,7 +2,19 @@
 const chartKinds={season:'Минерализация воды по датам и сезонам',mineral_hydration:'Минерализация и вязкость на 20-й минуте',hydration:'Гидратация: вязкость от времени',temperature:'Вязкость от температуры',sst:'Чувствительность к сдвигу',stability:'Стабильность: вязкость от времени',breakdown:'Время распада каждой жидкости',rcp:'Испытания RCP',custom:'Произвольный график'};
 const postJSON=(url,body)=>api(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 function deleteJobUI(id){if(prompt('Удалить загрузку № '+id+' из STAGING? Оригинал и аудит останутся. Для подтверждения введите УДАЛИТЬ')!=='УДАЛИТЬ')return;postJSON('/api/imports/'+id+'/delete',{confirmation:'УДАЛИТЬ'}).then(async()=>{await load();select('imports');toast('Загрузка удалена, оригинал сохранён.');}).catch(e=>toast(e.message));}
-function deleteObjectUI(n){if(prompt('Удалить объект '+n.label+'? '+(n.kind==='report'?'Непубликованные загрузки будут отвязаны; исходники и история сохранятся. При наличии записей CORE удаление запрещено.':'Только при отсутствии зависимых записей.')+' Введите УДАЛИТЬ')!=='УДАЛИТЬ')return;postJSON('/api/objects/'+n.kind+'/'+n.row.id+'/delete',{confirmation:'УДАЛИТЬ'}).then(async()=>{await load();select(n.parent||'root');toast('Объект удалён.');}).catch(e=>toast(e.message));}
+async function deleteHierarchyBranch(kind,id){
+ const url='/api/objects/'+kind+'/'+id,plan=await api(url+'/empty-branch');
+ if(!plan.allowed){toast('Удаление невозможно: '+plan.blockers.map(b=>b.label+' — '+b.count).join('; ')+'.');return false;}
+ const names=plan.objects.map(o=>(kinds[o.kind]||o.kind)+': '+o.name+(o.display_name?' ('+o.display_name+')':''));
+ const message='Удалить пустую ветку ('+names.length+' объектов)?\n'+names.slice(0,20).join('\n')+(names.length>20?'\n… и ещё '+(names.length-20):'')+'\nОтчёты и исходные файлы не удаляются. Введите УДАЛИТЬ';
+ if(prompt(message)!=='УДАЛИТЬ')return false;
+ await postJSON(url+'/delete-empty-branch',{confirmation:'УДАЛИТЬ',token:plan.token});return true;
+}
+async function deleteObjectUI(n){try{
+ if(['organization','field','well'].includes(n.kind)){if(!await deleteHierarchyBranch(n.kind,n.row.id))return;}
+ else{if(prompt('Удалить объект '+n.label+'? '+(n.kind==='report'?'Неопубликованные загрузки будут отвязаны; исходники и история сохранятся. При наличии записей CORE удаление запрещено.':'Только при отсутствии зависимых записей.')+' Введите УДАЛИТЬ')!=='УДАЛИТЬ')return;await postJSON('/api/objects/'+n.kind+'/'+n.row.id+'/delete',{confirmation:'УДАЛИТЬ'});}
+ await load();select(n.parent||'root');toast('Объект удалён.');
+ }catch(e){toast(e.message);}}
 $('charts').onclick=()=>{const r=ancestors(selected).find(n=>n.kind==='report');openCharts('stability',r?.row.id);};
 function openCharts(initial='stability',reportId=null){
  const token=++requestToken,p=$('content');p.replaceChildren(el('h2',null,'Графики'),el('p','integrity-warning','Предварительный анализ импортированных измерений. Инженерная проверка не выполнена. Данные не генерируются и не дополняются искусственно.'));$('crumb').textContent='База данных ГРП / Графики';$('selection').textContent='Графики';
