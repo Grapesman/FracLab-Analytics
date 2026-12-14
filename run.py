@@ -56,7 +56,7 @@ def main():
                 try:
                     with urllib.request.urlopen(base+'/health',timeout=2) as response:
                         health=json.load(response)
-                    if health.get('status')=='ok' and health.get('version')=='0.6.3':
+                    if health.get('status')=='ok' and health.get('version')=='0.6.14':
                         print(f'Программа готова: {base}', flush=True)
                         if not args.no_browser: webbrowser.open(base)
                         return 0

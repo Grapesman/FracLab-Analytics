@@ -1,5 +1,5 @@
 """Maintenance for the local GRP database. Explicit allowlist, no CASCADE.
-A full logical backup is produced and checked before any truncation. Originals remain intact.
+UI reset requires explicit confirmation and matching counts. No automatic backup.
 """
 from datetime import datetime, timezone
 from hashlib import sha256
@@ -8,6 +8,7 @@ import os, re, subprocess, uuid
 from sqlalchemy import select, func, text, insert
 from . import schema as s, service
 from .db import engine, database_url
+from .original_cleanup import result_with_cleanup
 
 # Explicitly preserve audit and the unit dictionary. Never reset sequences (audit IDs remain meaningful).
 RESET_TABLES = (s.job_assignment, s.issue, s.candidate, s.import_job,
@@ -93,16 +94,15 @@ def reset(expected_counts):
     # Only the existing local database and the configured non-owner app role.
     url=database_url()
     if url.database!='grp' or url.username!='grp_app' or url.host not in ('db','127.0.0.1','localhost'):
-        raise ValueError('Очистка разрешена только для локальной тестовой БД grp.')
+        raise ValueError('Очистка разрешена только для локальной БД grp.')
     with engine().begin() as c:
         c.execute(text("SET LOCAL lock_timeout = '10s'"))
-        # Prevent concurrent imports/notes/deletes while the backup is made. Read-only pg_dump can still run.
-        c.execute(text('LOCK TABLE '+TABLE_NAMES+' IN SHARE ROW EXCLUSIVE MODE'))
+        # Lock the working tables before checking the counts and truncating.
+        c.execute(text('LOCK TABLE '+TABLE_NAMES+' IN ACCESS EXCLUSIVE MODE'))
         before=counts_on(c)
         if before!=expected_counts:raise ValueError('Данные изменились после предпросмотра. Обновите список и подтвердите очистку заново.')
-        backup=make_backup()
         c.execute(text('TRUNCATE TABLE '+TABLE_NAMES))
         after=counts_on(c)
         if any(after.values()):raise ValueError('Контроль количества записей не пройден. Очистка отменена.')
-        c.execute(insert(s.event).values(actor='local_user',action='reset_test_db_ui',entity='database',details={'before':before,'backup':backup,'original_files_preserved':True,'audit_preserved':True}))
-    return {'ok':True,'before':before,'after':after,'backup':backup}
+        c.execute(insert(s.event).values(actor='local_user',action='reset_test_db_ui',entity='database',details={'before':before,'automatic_backup':False,'original_cleanup_requested':True,'audit_preserved':True}))
+    return result_with_cleanup({'ok':True,'before':before,'after':after},all_managed=True,get_engine=engine)

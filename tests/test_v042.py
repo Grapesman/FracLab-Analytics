@@ -87,18 +87,27 @@ def test_reset_order_guards_and_failure(monkeypatch):
         def begin(self):
             calls.append('BEGIN');yield Conn();calls.append('COMMIT')
     monkeypatch.setattr(dm,'engine',lambda:Engine());counts=iter([expected,zero]);monkeypatch.setattr(dm,'counts_on',lambda c:next(counts))
-    monkeypatch.setattr(dm,'make_backup',lambda:calls.append('BACKUP') or {'token':'test','sha256':'x'})
-    assert dm.reset(expected)['after']==zero
-    assert calls.index('BACKUP')<next(i for i,v in enumerate(calls) if v.startswith('TRUNCATE TABLE'))<calls.index('COMMIT')
+    def forbidden_backup():
+        pytest.fail('UI reset must not generate a backup')
+    monkeypatch.setattr(dm,'make_backup',forbidden_backup)
+    monkeypatch.setattr(dm,'result_with_cleanup',lambda result,**kw:result)
+    result=dm.reset(expected)
+    assert result=={'ok':True,'before':expected,'after':zero}
+    lock=next(i for i,v in enumerate(calls) if v.startswith('LOCK TABLE'))
+    truncate=next(i for i,v in enumerate(calls) if v.startswith('TRUNCATE TABLE'))
+    assert 'ACCESS EXCLUSIVE' in calls[lock]
+    assert lock<truncate<calls.index('COMMIT')
     assert not any('CASCADE' in x for x in calls if x.startswith('TRUNCATE'))
     calls.clear();monkeypatch.setattr(dm,'counts_on',lambda c:expected)
-    with pytest.raises(ValueError):dm.reset(zero)
-    assert 'BACKUP' not in calls and not any(x.startswith('TRUNCATE') for x in calls)
-    calls.clear()
-    def failure():raise ValueError('disk full')
-    monkeypatch.setattr(dm,'make_backup',failure)
-    with pytest.raises(ValueError):dm.reset(expected)
+    with pytest.raises(ValueError,match='Данные изменились'):dm.reset(zero)
     assert not any(x.startswith('TRUNCATE') for x in calls)
+    calls.clear()
+    with pytest.raises(ValueError,match='Контроль количества'):dm.reset(expected)
+    assert any(x.startswith('TRUNCATE') for x in calls) and 'COMMIT' not in calls
+    calls.clear()
+    monkeypatch.setattr(dm,'database_url',lambda:URL.create('postgresql',username='grp_app',host='remote',database='grp'))
+    with pytest.raises(ValueError,match='локальной'):dm.reset(expected)
+    assert calls==[]
 
 
 def test_api_confirmation_templates(monkeypatch):

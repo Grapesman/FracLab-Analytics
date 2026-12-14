@@ -109,6 +109,51 @@ def create_hierarchy(**kwargs):
         return write_hierarchy(conn,values)
 
 
+def create_chain(organization, field=None, well=None, report=None):
+    """Resolve an uninterrupted path in one transaction. Explicit existing IDs never rename objects."""
+    if (well is not None and field is None) or (report is not None and well is None):
+        raise ValueError('Заполните все родительские объекты.')
+    parts=[('organization',organization),('field',field),('well',well)]
+    normalized=[]
+    for kind, part in parts:
+        if part is None:break
+        existing=part.get('id'); name=clean(part.get('name'),False); pad=clean(part.get('pad'),False)
+        if (existing is None)==(name is None) or (existing is not None and pad is not None):
+            raise ValueError('Выберите существующий объект или введите новое название.')
+        normalized.append((kind,existing,name,pad))
+    if report is not None:
+        number=clean(report['report_number']); day=report['report_date']; temp=report['formation_temp_c']
+        if day is None or not isfinite(temp) or temp < -273.15:
+            raise ValueError('Укажите корректные дату и температуру отчёта.')
+    result={}
+    with engine().begin() as conn:
+        for kind,existing,name,pad in normalized:
+            t=TABLES[kind]; parent=PARENTS.get(kind)
+            identity={parent[0]:result[parent[1]]['id']} if parent else {}
+            if existing is not None:
+                stmt=select(t.c.id).where(t.c.id==existing,*(t.c[k]==v for k,v in identity.items())).with_for_update()
+                if conn.execute(stmt).scalar_one_or_none() is None:
+                    raise ValueError('Объект не найден в выбранной ветке. Обновите дерево.')
+                result[kind]={'id':existing,'status':'reused'}
+            else:
+                identity['number' if kind=='well' else 'name']=name
+                result[kind]=_resolve(conn,kind,identity,{'pad':pad} if kind=='well' else None)
+        if report is not None:
+            result['report']=_resolve(conn,'report',{'well_id':result['well']['id'],'report_number':number,'report_date':day,'revision_no':1},{'formation_temp_c':temp})
+    return result
+
+
+def create_report_for_well(well_id, report_number, report_date, formation_temp_c=89):
+    """Use the selected well ID; no recreation or renaming of ancestors."""
+    number=clean(report_number)
+    if report_date is None or not isfinite(formation_temp_c) or formation_temp_c < -273.15:
+        raise ValueError('Укажите корректные дату и температуру отчёта.')
+    with engine().begin() as conn:
+        if conn.execute(select(s.well.c.id).where(s.well.c.id==well_id)).scalar_one_or_none() is None:
+            raise ValueError('Выбранная скважина не найдена. Обновите дерево.')
+        return _resolve(conn,'report',{'well_id':well_id,'report_number':number,'report_date':report_date,'revision_no':1},{'formation_temp_c':formation_temp_c})
+
+
 def link_report(report_id, operation_id):
     with engine().begin() as conn:
         old=conn.execute(select(s.lab_report.c.operation_id).where(s.lab_report.c.id==report_id).with_for_update()).first()
@@ -180,3 +225,44 @@ def save_display_name(kind,object_id,value):
             c.execute(update(t).where(t.c.id==object_id).values(display_name=value))
             _audit(c,kind,object_id,'edit_display_name',{'before':row[0],'after':value})
     return {'ok':True,'display_name':value}
+
+
+def combined_well_description(description, operations_description):
+    """Present legacy notes together, without changing either field on read."""
+    main=description or ''
+    operations=operations_description or ''
+    return main + ('\n\n' if main else '') + 'Проведённые операции ГРП:\n' + operations if operations else main
+
+
+def normalize_description_rows(rows):
+    if not isinstance(rows,list) or len(rows)>100:
+        raise ValueError('Допустимо не более 100 строк описания.')
+    result=[]
+    for row in rows:
+        if not isinstance(row,dict) or set(row)!={'parameter','value','unit'}:
+            raise ValueError('Некорректная строка описания.')
+        if any(not isinstance(row[k],str) or len(row[k])>limit for k,limit in [('parameter',250),('value',2000),('unit',100)]):
+            raise ValueError('Недопустимая длина или тип значения в таблице.')
+        normalized={k:v.strip() for k,v in row.items()}
+        if not any(normalized.values()):continue
+        if not normalized['parameter']:raise ValueError('Укажите параметр в каждой заполненной строке.')
+        result.append(normalized)
+    return result
+
+
+def save_well_description(well_id,description,rows,previous_description,previous_rows):
+    if not isinstance(description,str) or len(description)>50000:
+        raise ValueError('Описание не должно превышать 50 000 символов.')
+    rows=normalize_description_rows(rows)
+    t=s.well
+    with engine().begin() as c:
+        old=c.execute(select(t.c.description,t.c.operations_description,t.c.description_rows).where(t.c.id==well_id).with_for_update()).mappings().first()
+        if old is None:raise ValueError('Скважина не найдена.')
+        before=dict(old)
+        if combined_well_description(old['description'],old['operations_description'])!=previous_description or old['description_rows']!=previous_rows:
+            raise ValueError('Описание изменилось. Обновите страницу перед сохранением.')
+        after={'description':description,'operations_description':None,'description_rows':rows}
+        if before!=after:
+            c.execute(update(t).where(t.c.id==well_id).values(**after))
+            _audit(c,'well',well_id,'edit_description',{'before':before,'after':after})
+    return {'ok':True,**after}

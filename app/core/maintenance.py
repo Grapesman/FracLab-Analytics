@@ -67,7 +67,7 @@ def empty_branch_plan(c,kind,id_,lock=False):
         for t,label in ((s.lab_report,'Лабораторные отчёты'),(s.frac_operation,'Операции ГРП'),(s.document_upload,'Исходные загрузки'),(s.journal_test,'Записи лабораторных журналов')):
             count=c.execute(select(func.count()).select_from(t).where(t.c.well_id.in_(ids))).scalar_one()
             if count:blockers.append({'label':label,'count':count})
-        notes=sum(bool((r.get('description') or '').strip() or (r.get('operations_description') or '').strip()) for r in wells)
+        notes=sum(bool((r.get('description') or '').strip() or (r.get('operations_description') or '').strip() or r.get('description_rows')) for r in wells)
         if notes:blockers.append({'label':'Скважины с описаниями','count':notes})
     objects=[]
     for k in BRANCH_KINDS:

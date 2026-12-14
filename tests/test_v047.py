@@ -88,10 +88,10 @@ def test_override_audit_and_preview_postgres(monkeypatch):
             add(s.candidate,job_id=job,target='report_passport',value={'target':'report_passport','values':passport,'status':'review'},status='review')
             add(s.candidate,job_id=job,target='water',value={'target':'water','values':{'name':'pH','value':6.8},'status':'review'},status='review')
             with pytest.raises(review.PassportMismatch):review.check_assignment(job,rid,'report',True)
-            assert review.check_assignment(job,rid,'report',True,True)['passport_mismatch']['Дата отчёта']['source']=='2024-07-23'
+            assert review.check_assignment(job,rid,'report',True,True)['passport_mismatch']['Дата отчёта']['source']=='2024-02-10'
             assert review.assignment(job)['report_id'] is None
             assert review.assign(job,rid,'report',True,True,True)['report_id']==rid
-            assert review.assignment_warnings(conn,[job])[job]['Дата отчёта']['target']=='2024-07-24'
+            assert review.assignment_warnings(conn,[job])[job]['Дата отчёта']['target']=='2024-02-11'
             assert review.section_states(conn,[rid])[rid]['water']['state']=='warning'
             assert review.preview(rid,'water')['documents'][0]['passport_mismatch']
             assert conn.execute(select(s.candidate.c.value).where(s.candidate.c.job_id==job,s.candidate.c.target=='report_passport')).scalar_one()['values']==passport

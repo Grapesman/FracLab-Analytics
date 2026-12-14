@@ -20,7 +20,7 @@ def parse_report(res):
             if m and (best is None or len(m)>len(best[2])):best=(i,rn,m)
         if best is None:res.issue(sh,None,None,'missing_header','Заголовки не распознаны.');continue
         i,rn,m=best;keys=[k for k,kind,req in m.values()]
-        if required-set(keys):res.issue(sh,rn,None,'missing_header','Не найдены обязательные столбцы: '+', '.join(sorted(required-set(keys))))
+        if required-set(keys):res.issue(sh,rn,None,'missing_header','Не найдены обязательные столбцы: '+', '.join(h for h,k,kind,req in columns if req and k not in keys))
         if len(set(keys))!=len(keys):res.issue(sh,rn,None,'duplicate_header','Повторяющийся заголовок.');continue
         count=0
         for row,cells in rows[i+1:]:
@@ -49,12 +49,13 @@ def parse_report(res):
                 name=norm(rec.get('name'));unit=norm(rec.get('unit'));comp=rec.get('comparator') or '=';rec['comparator']=comp
                 if comp not in ('=','<','<=','>','>='):res.issue(sh,row,None,'comparator','Недопустимый знак сравнения.')
                 raw=rec.get('value');rec.pop('value',None)
+                val_col=next((c for c,(k,_,__) in m.items() if k=='value'),None)
                 if name in ('цвет','цвет,прозрачность','прозрачность','запах'):
-                    if not isinstance(raw,str) or not raw.strip() or comp!='=':res.issue(sh,row,None,'invalid_value','Для описательного показателя требуется текст без сравнения.')
+                    if not isinstance(raw,str) or not raw.strip() or comp!='=':res.issue(sh,row,val_col,'invalid_value','Для описательного показателя требуется текст без сравнения.',cell=cells.get(val_col),expected='text')
                     else:rec['value']=raw
                 elif raw is not None:
                     try:rec['value']=value(Cell(raw),rule('value',required=True,minimum=0));
-                    except (ValueError,TypeError,OverflowError) as e:res.issue(sh,row,None,'invalid_value',str(e))
+                    except (ValueError,TypeError,OverflowError) as e:res.issue(sh,row,val_col,'invalid_value',str(e),cell=cells.get(val_col),expected='number')
                 if name in ('ph','рн','водородныйпоказатель'):
                     if unit not in ('едph','едрн','ph','рн','-','безразмерная'):res.issue(sh,row,None,'unit_review','pH не измеряется в концентрационных единицах.')
                     if isinstance(rec.get('value'),(int,float)) and not 0<=rec['value']<=14:res.issue(sh,row,None,'review_range','pH вне обычного диапазона 0–14.','warning')

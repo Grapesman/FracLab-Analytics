@@ -5,11 +5,11 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.imports import review
 
-PASSPORT={'client':'Test Org','field':'Test Field','well':'001A','pad':'15','report_number':'90/2024','test_date':'2024-07-23','formation_temp_c':89}
+PASSPORT={'client':'Test Org','field':'Test Field','well':'001A','pad':'15','report_number':'DEMO-01','test_date':'2024-02-10','formation_temp_c':89}
 
 def test_hierarchy_from_passport_values():
     p=review.hierarchy_values(PASSPORT)
-    assert p['well']=='001A' and p['report_number']=='90/2024' and p['report_date']==date(2024,7,23) and p['formation_temp_c']==89
+    assert p['well']=='001A' and p['report_number']=='DEMO-01' and p['report_date']==date(2024,2,10) and p['formation_temp_c']==89
     for k in ('client','field','well','report_number','test_date'):
         with pytest.raises(ValueError):review.hierarchy_values({**PASSPORT,k:None})
     with pytest.raises(ValueError):review.hierarchy_values({**PASSPORT,'test_date':'invalid'})
@@ -25,7 +25,7 @@ def test_create_report_requires_confirmation(monkeypatch):
 
 def test_import_modal_accepts_pdf_and_close():
     text=TestClient(app).get('/').text
-    assert 'Импорт файлов' in text and 'id="ifinish"' in text and 'id="iresult"' in text
+    assert 'Импорт файлов' in text and 'id="iclose"' in text and 'id="ifinish"' not in text and 'id="iresult"' in text
     assert 'accept=".xls,.xlsx,.xlsm,.xlsb,.pdf"' in text
 
 
@@ -62,5 +62,5 @@ def test_create_from_staged_passport_and_reuse():
                 assert review.assign(job,rid,'report',True)['confirmed'] is True
                 assert review.create_report_from_job(job)=={'report_id':rid,'reused':True}
                 actual=conn.execute(select(s.lab_report.c.report_date,s.lab_report.c.formation_temp_c).where(s.lab_report.c.id==rid)).one()
-                assert actual.report_date==date(2024,7,23) and actual.formation_temp_c==89
+                assert actual.report_date==date(2024,2,10) and actual.formation_temp_c==89
         finally:tx.rollback()

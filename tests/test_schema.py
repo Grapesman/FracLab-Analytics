@@ -16,6 +16,9 @@ def test_schemas_and_model_migration_agree():
             ddl='\n'.join(line for line in ddl.splitlines() if line.strip() not in ('description TEXT,','operations_description TEXT,'))
         if t.name in ('organization','field','well','lab_report'):
             ddl='\n'.join(line for line in ddl.splitlines() if line.strip()!='display_name TEXT,')
+        # 0013 adds the structured description without rewriting initial DDL.
+        if t.name=='well':
+            ddl='\n'.join(line for line in ddl.splitlines() if not line.strip().startswith('description_rows '))
         assert ddl in sql
     assert len(metadata.tables)==24
 

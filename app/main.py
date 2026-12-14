@@ -11,7 +11,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app.core import service
 
 BASE=Path(__file__).parent
-app=FastAPI(title='ГРП | Информационно-аналитическая система',version='0.6.3',docs_url=None,redoc_url=None)
+app=FastAPI(title='ГРП | Информационно-аналитическая система',version='0.6.14',docs_url=None,redoc_url=None)
 app.add_middleware(TrustedHostMiddleware,allowed_hosts=['localhost','127.0.0.1','testserver'])
 app.mount('/static',StaticFiles(directory=BASE/'static'),name='static')
 templates=Jinja2Templates(directory=BASE/'templates')
@@ -41,6 +41,41 @@ class ReportCreateInput(HierarchyInput):
     report_number:str=Field(min_length=1,max_length=250)
     report_date:date
     formation_temp_c:float=Field(default=89,ge=-273.15,allow_inf_nan=False)
+
+
+class WellReportInput(BaseModel):
+    well_id:int=Field(gt=0)
+    report_number:str=Field(min_length=1,max_length=250)
+    report_date:date
+    formation_temp_c:float=Field(default=89,ge=-273.15,allow_inf_nan=False)
+
+
+class ChainNode(BaseModel):
+    id:int|None=Field(default=None,gt=0)
+    name:str|None=Field(default=None,max_length=250)
+
+
+class ChainWell(ChainNode):
+    pad:str|None=Field(default=None,max_length=250)
+
+
+class ChainReport(BaseModel):
+    report_number:str=Field(min_length=1,max_length=250)
+    report_date:date
+    formation_temp_c:float=Field(default=89,ge=-273.15,allow_inf_nan=False)
+
+
+class ChainInput(BaseModel):
+    organization:ChainNode
+    field:ChainNode|None=None
+    well:ChainWell|None=None
+    report:ChainReport|None=None
+
+
+@app.post('/api/objects/chain',status_code=201)
+def create_chain(data:ChainInput):
+    try:return {'objects':service.create_chain(**data.model_dump())}
+    except ValueError as e:raise HTTPException(422,str(e)) from e
 
 
 class LinkInput(BaseModel):
@@ -84,6 +119,12 @@ def create_complete_report(data:ReportCreateInput):
     if not data.pad.strip() or not data.report_number.strip():
         raise HTTPException(422,'Заполните номер куста и номер отчёта.')
     try:return {'objects':service.create_hierarchy(**data.model_dump())}
+    except ValueError as e:raise HTTPException(422,str(e)) from e
+
+
+@app.post('/api/reports/for-well',status_code=201)
+def create_report_for_well(data:WellReportInput):
+    try:return service.create_report_for_well(**data.model_dump())
     except ValueError as e:raise HTTPException(422,str(e)) from e
 
 
@@ -278,6 +319,23 @@ def note(kind:str,object_id:int,data:NoteInput):
     except ValueError as e:raise HTTPException(422,str(e)) from e
 
 
+class DescriptionRow(BaseModel):
+    parameter:str=Field(max_length=250)
+    value:str=Field(max_length=2000)
+    unit:str=Field(max_length=100)
+
+class WellDescriptionInput(BaseModel):
+    description:str=Field(max_length=50000)
+    rows:list[DescriptionRow]=Field(max_length=100)
+    previous_description:str=Field(max_length=50000)
+    previous_rows:list[DescriptionRow]=Field(max_length=100)
+
+@app.put('/api/wells/{well_id}/description')
+def well_description(well_id:int,data:WellDescriptionInput):
+    try:return service.save_well_description(well_id,**data.model_dump())
+    except ValueError as e:raise HTTPException(422,str(e)) from e
+
+
 @app.get('/api/reports/{report_id}/documents/archive')
 def documents_archive(report_id:int):
     from app.core import document_bundle
@@ -340,6 +398,17 @@ from app.imports import templates as import_templates
 
 @app.get('/api/import-templates')
 def import_template_catalog():return import_templates.catalog()
+
+@app.get('/api/import-templates/archive')
+def import_template_archive():
+    from io import BytesIO
+    from zipfile import ZipFile, ZIP_DEFLATED
+    buffer=BytesIO()
+    with ZipFile(buffer,'w',compression=ZIP_DEFLATED) as archive:
+        for row in import_templates.catalog():
+            filename,payload=import_templates.workbook(row['id'])
+            archive.writestr(filename,payload)
+    return Response(buffer.getvalue(),media_type='application/zip',headers={'Content-Disposition':'attachment; filename="GRP_templates.zip"','X-Content-Type-Options':'nosniff'})
 
 @app.get('/api/import-templates/{key}')
 def import_template_download(key:str):
@@ -409,4 +478,18 @@ class BranchDeleteInput(DeleteInput):
 def remove_empty_branch(kind:str,object_id:int,data:BranchDeleteInput):
     try:return maintenance.delete_empty_branch(kind,object_id,data.token)
     except IntegrityError as e:raise HTTPException(409,'В ветке есть связанные данные. Ничего не удалено.') from e
+    except ValueError as e:raise HTTPException(409,str(e)) from e
+
+# New confirmation flow; legacy guarded endpoints remain available for compatibility.
+from app.core import scoped_delete
+
+@app.get('/api/maintenance/delete-plan/{kind}/{object_id}')
+def scoped_delete_preview(kind:str,object_id:int):
+    try:return scoped_delete.preview(kind,object_id)
+    except ValueError as e:raise HTTPException(409,str(e)) from e
+
+@app.post('/api/maintenance/delete-plan/{kind}/{object_id}')
+def scoped_delete_apply(kind:str,object_id:int,data:BranchDeleteInput):
+    try:return scoped_delete.remove(kind,object_id,data.token)
+    except IntegrityError as e:raise HTTPException(409,'Есть непредусмотренные связанные записи. Ничего не удалено.') from e
     except ValueError as e:raise HTTPException(409,str(e)) from e

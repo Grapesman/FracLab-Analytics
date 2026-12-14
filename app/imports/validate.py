@@ -177,7 +177,7 @@ def process_table(result,sheet,i,n,typ,m,end):
                     result.issue(sheet,rn,col,'well_group_review','Дробное значение идентификатора: возможно несколько скважин. Уточните без автоматического разбиения.','error',c,'id')
                 else:record[key]=value(c,r)
                 if c.formula and c.value is not None:pass # formula retained in RAW, never executed
-            except (ValueError,OverflowError) as e:result.issue(sheet,rn,col,'invalid_value',f'{r.key}: {e}',cell=c,expected=r.kind)
+            except (ValueError,OverflowError) as e:result.issue(sheet,rn,col,'invalid_value',f'{rows[i][1][col].value}: {e}',cell=c,expected=r.kind)
         if typ in ('hydration_curve','temperature_curve'):
             lo,hi,mid=(record.get(k) for k in ('lower_mpas','upper_mpas','viscosity_mpas'))
             if mid is not None and (lo is not None and lo>mid or hi is not None and hi<mid):result.issue(sheet,rn,None,'bounds','Вязкость находится вне заданных границ.')
@@ -283,7 +283,22 @@ def analyze(data):
         extract(data,res,norm,value,rule)
     if res.template=='grace_m5600' and 'grace_detail' not in types:res.issue(None,None,None,'missing_detail','Нет таблицы первичных измерений.')
     if res.template=='brookfield_pvs':res.issue(None,None,None,'unit_review','В заголовках Brookfield единицы части величин отсутствуют. Не преобразуем до подтверждения.','warning')
-    if res.template=='unknown':res.issue(None,None,None,'unknown_template','Шаблон не распознан. Все заполненные ячейки сохранены для анализа.')
+    if res.template=='unknown':
+        res.issue(None,None,None,'unknown_template','Шаблон не распознан. Сверьте название листа и заголовки с шаблоном.')
+        from .templates import HYDRATION,TEMPERATURE,MEASURE
+        layouts={'гидратация':(HYDRATION,H),'hydration':(HYDRATION,H),'вязкостьоттемпературы':(TEMPERATURE,T),'temperature':(TEMPERATURE,T),'измерения':(MEASURE,M),'measurements':(MEASURE,M)}
+        for sh,rows in sheets.items():
+            spec=layouts.get(norm(sh))
+            if not spec:continue
+            cols,lookup=spec
+            # Report only an observed, partially matching header, never guess a cell address.
+            matches=[(rn,mapped(cells,lambda v:lookup.get(norm(v)))) for rn,cells in rows]
+            best=max(matches,key=lambda item:len(item[1]),default=None)
+            if best and best[1]:
+                present={r.key for r in best[1].values()}
+                absent=[h for h,k,kind,required in cols if required and k not in present]
+                if absent:res.issue(sh,best[0],None,'missing_header','Не найдены обязательные столбцы: '+', '.join(absent))
+            else:res.issue(sh,None,None,'missing_header','Не найдена строка заголовков шаблона.')
     if fmt in ('xls','xlsb'):res.issue(None,None,None,'legacy_formula_review','Бинарный формат: текст формул/типы ошибок могут быть недоступны; оригинал сохранён.','warning')
     if not res.candidates:res.issue(None,None,None,'no_candidates','Не извлечено ни одной проверяемой записи.')
     return res

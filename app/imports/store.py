@@ -40,7 +40,7 @@ def store(data,name,reprocess=False,purpose="auto",journal_only=False):
     result=analyze(data)
     if journal_only and result.template!='journal':raise ValueError('В этот раздел можно загрузить только журнал регистрации.')
     if not compatible(purpose,result.template):result.issue(None,None,None,'purpose_mismatch','Выбранное назначение не соответствует распознанному шаблону; требуется уточнение.','warning')
-    summary=result.summary();key=save_original(data,digest,fmt)
+    summary=result.summary();key=f'{digest}.{fmt}'
     with engine().begin() as conn:
         # Unique SHA256 plus row lock serializes concurrent imports of identical files.
         doc_id=conn.execute(pg_insert(s.document).values(sha256=digest,byte_size=len(data),format=fmt,storage_key=key).on_conflict_do_nothing(index_elements=['sha256']).returning(s.document.c.id)).scalar_one_or_none()
@@ -50,6 +50,7 @@ def store(data,name,reprocess=False,purpose="auto",journal_only=False):
             if old and not reprocess:
                 if journal_only and old['template']!='journal':raise ValueError('В этот раздел можно загрузить только журнал регистрации.')
                 return {'duplicate':True,'job_id':old['id'],'status':old['status'],'template':old['template']}
+        save_original(data,digest,fmt)
         upload=conn.execute(insert(s.document_upload).values(document_id=doc_id,original_name=name).returning(s.document_upload.c.id)).scalar_one()
         status='rejected' if summary['errors'] else 'validated'
         job=conn.execute(insert(s.import_job).values(upload_id=upload,parser_version='0.4.7',template=result.template,status=status).returning(s.import_job.c.id)).scalar_one()

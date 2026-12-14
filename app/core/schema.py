@@ -12,7 +12,7 @@ def table(schema,name,*cols): return Table(name,metadata,pk(),*cols,schema=schem
 
 organization=table('core','organization',text('name'),text('display_name',True),UniqueConstraint('name'))
 field=table('core','field',fk('organization_id','core.organization.id'),text('name'),text('display_name',True),UniqueConstraint('organization_id','name'))
-well=table('core','well',fk('field_id','core.field.id'),text('number'),text('pad',True),text('description',True),text('operations_description',True),text('display_name',True),UniqueConstraint('field_id','number'))
+well=table('core','well',fk('field_id','core.field.id'),text('number'),text('pad',True),text('description',True),text('operations_description',True),Column('description_rows',JSONB,nullable=False,server_default='[]'),text('display_name',True),UniqueConstraint('field_id','number'))
 frac_operation=table('core','frac_operation',fk('well_id','core.well.id'),text('operation_key'),Column('operation_date',Date),text('description',True),UniqueConstraint('well_id','operation_key'),UniqueConstraint('id','well_id',name='uq_operation_id_well'))
 document=table('raw','document',text('sha256'),Column('byte_size',BigInteger,nullable=False),text('format'),text('storage_key'),ts(),UniqueConstraint('sha256'),UniqueConstraint('storage_key'),CheckConstraint('byte_size >= 0',name='size'),CheckConstraint("sha256 ~ '^[0-9a-f]{64}$'",name='sha256'))
 document_upload=table('raw','document_upload',fk('document_id','raw.document.id'),text('original_name'),fk('well_id','core.well.id',True),ts())

@@ -126,3 +126,78 @@ main:has(.water-panel){padding:20px 16px;}
 .journal-table .journal-sticky{position:sticky;left:0;z-index:1;min-width:90px;max-width:120px;border-right:1px solid var(--line);overflow-wrap:anywhere}.journal-table th.journal-sticky{z-index:3}
 .journal-table th:not(.journal-series){overflow-wrap:anywhere}.journal-table td:not(.journal-series){overflow-wrap:anywhere}
 .diagnostic-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.management-table td:last-child button{margin:3px}
+
+/* v0.6.4: connection parameters and individual copy actions. */
+#dbmodal{width:min(590px,94vw);max-width:590px;padding:20px 24px;overflow:visible}
+#dbmodal .db-dialog-head{margin:0 0 12px;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+#dbclose{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;padding:0;font-size:23px;line-height:1;color:#526b85}
+.db-param-list{margin:0;padding:0}
+.db-param-row{display:grid;grid-template-columns:minmax(95px,30%) minmax(0,1fr);align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.db-param-row dt{color:#60748a;font-weight:500;overflow-wrap:anywhere}
+.db-param-value{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;min-width:0}
+.db-param-text{min-width:0;overflow-wrap:anywhere;user-select:text;font-variant-numeric:tabular-nums}
+.db-copy{display:grid;place-items:center;flex:0 0 34px;width:34px;height:32px;padding:0;color:var(--blue);background:#f5f9fd}
+.db-copy:focus-visible,#dbclose:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.db-access-note{margin:15px 0 0;color:#60748a;font-size:13px}
+#dbmodal #toast{z-index:1;right:20px;bottom:40px;width:max-content;max-width:min(420px,calc(100vw - 40px));pointer-events:none}
+@media(max-width:420px){#dbmodal{padding:14px}.db-param-row{grid-template-columns:minmax(75px,28%) minmax(0,1fr);gap:8px}.db-param-value{gap:6px}}
+
+/* v0.6.5: compact import, two cards, separate template catalog. */
+#dbtitle:focus,#importtitle:focus,#templatetitle:focus{outline:none}
+#dbclose{border-color:transparent;background:transparent}
+#dbclose:hover{background:#e8f1fb;border-color:#c9d6e4}
+#importmodal #importintro{margin:0 0 12px;max-width:none}
+.template-download-zone{display:flex;flex-direction:column;align-items:center;gap:7px;padding:17px 16px;border:2px dashed #94c6a9;border-radius:8px;background:#f0f8f3;text-align:center;color:#245f40}
+.template-download-zone .download-cloud{color:#2c8654;width:44px;height:44px}
+.template-download-zone strong{font-size:16px}.template-download-zone .hint{margin:0;color:#52785e}
+.template-download-zone .pick-actions{margin-top:4px;align-items:stretch}
+.template-download-zone .template-archive{display:inline-flex;align-items:center;background:#2c7951;color:#fff;border-color:#2c7951;font-weight:600;white-space:normal}
+.template-download-zone .template-archive:hover{background:#226340}
+.template-download-zone button{color:#246541;border-color:#a6cbb3;background:#fff}.template-download-zone button:hover{background:#e3f2e8}
+#importmodal #dropzone{padding:17px 16px;margin:12px 0 14px}
+#importmodal #importtarget{margin:12px 0 0;padding:12px}
+#importmodal #iqueue:empty{display:none}
+#importmodal #ierror:empty{display:none}
+#importmodal #iresult{margin-bottom:0}
+#templatemodal{width:min(710px,94vw);max-height:86dvh;overflow:hidden;padding:0;box-sizing:border-box}
+#templatemodal[open]{display:flex;flex-direction:column}
+#templatemodal .dialog-head{flex:0 0 auto;padding:16px 20px;margin:0;border-bottom:1px solid var(--line);gap:8px}
+#templatemodal .import-body{min-height:0;overflow:auto;padding:12px 20px 16px}
+#templatemodal #templateguide{max-height:none;overflow:visible;margin:0 0 8px}
+#templatemodal #templateguide>summary{position:static}
+#templatemodal .template-item{padding:10px 0;border-top:1px solid var(--line)}
+#templatemodal .template-item:first-child{border-top:0}
+#templatemodal .template-info{min-width:0;overflow-wrap:anywhere}
+#templatemodal .template-info .hint{margin:3px 0;color:#60748a}
+.template-single-download{display:grid;place-items:center;flex:0 0 36px;width:36px;height:34px;padding:0;color:#26734c;background:#f0f8f3;border-color:#a6cbb3}
+.template-single-download:hover{background:#dcefe3}
+#templatemodal .template-rules{margin:5px 0 0;font-size:12px}
+#templatemodal .template-rules>summary{padding:4px 6px}
+@media(max-width:480px){.template-download-zone .pick-actions{flex-direction:column;width:100%}.template-download-zone .template-archive{justify-content:center}#templatemodal .import-body{padding:10px 12px}}
+/* Keep the seven-file catalog compact; detailed rules expand only on request. */
+#templatemodal .template-item{padding:9px 0}
+#templatemodal .template-rules{padding:0;border:0;border-radius:0;margin:3px 0 0}
+#templatemodal .template-rules>summary{padding:2px 0;font-size:12px;font-weight:500;max-width:max-content}
+#templatemodal .template-rules[open]{background:#f7fafc;padding:8px 10px;border:1px solid var(--line);border-radius:5px}
+#templatemodal{max-height:90dvh}
+#templatemodal .template-item{padding:5px 0}
+
+/* v0.6.6: concise database administration and explicit destructive confirmation. */
+#resetmodal h2{font-size:19px;margin:0 0 16px}#resetmodal .reset-count{font-weight:650;font-size:16px;margin:0 0 12px}#resetmodal .reset-notice{background:#fff5e6;border-left:3px solid #c48135;padding:12px;color:#754817;line-height:1.55;margin:0 0 18px}#resetmodal .actions{flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}#resetdo{background:#a62e37;color:white;border-color:#a62e37}#resetdo:hover:not(:disabled){background:#85242c}#reseterror{margin:12px 0;color:#9e2b2b}
+
+/* v0.6.8: a consistent confirmation dialog for scoped deletion. */
+#deletemodal h2{font-size:19px;margin:0 0 16px}#deletemodal .reset-notice{background:#fff5e6;border-left:3px solid #c48135;padding:12px;color:#754817;line-height:1.55;margin:0 0 12px}#deletemodal .actions{flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}#deletedo{background:#a62e37;color:white;border-color:#a62e37}#deletedo:hover:not(:disabled){background:#85242c}#deleteerror{margin:12px 0;color:#9e2b2b}.delete-groups{max-height:40vh;overflow:auto;margin:0 0 14px}.delete-group{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:8px 0}.delete-group strong{white-space:nowrap}#deletemodal{max-width:min(560px,calc(100vw - 32px));max-height:90vh;overflow:auto}
+
+/* v0.6.10 — diagnostics stay in the import dialog. */
+#importmodal .upload-warning{color:#946200;font-weight:600}#importmodal .upload-problem{color:#a22d36;font-weight:600}#importmodal .upload-complete{color:#26734c;font-weight:600}
+#importissuesmodal{width:min(720px,94vw);max-width:94vw}#importissuesmodal .dialog-head h2:focus{outline:none}#importissuesclose{border-color:transparent;font-size:20px;line-height:1;padding:5px 9px}#importissuesclose:focus-visible{outline:2px solid #3478b9;outline-offset:2px}.import-issue-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;overflow-wrap:anywhere;padding-bottom:12px;border-bottom:1px solid var(--line)}.import-issue-status{font-weight:600}.import-issue-status.error{color:#a22d36}.import-issue-status.warning{color:#946200}.import-issue-summary{margin:12px 0;padding:12px;background:#f6f8fb;border:1px solid var(--line);border-radius:6px;overflow-wrap:anywhere}.import-issue-summary p,.import-issue-record p{margin:5px 0}.import-issue-list{margin-top:12px}.import-issue-records{display:grid;gap:8px;margin:12px 0}.import-issue-record{border:1px solid var(--line);border-left:3px solid #b68b3c;padding:10px 12px;border-radius:4px;overflow-wrap:anywhere}.import-issue-record.error-record{border-left-color:#a22d36}.import-issue-record.error-record strong{color:#a22d36}.import-issue-record.warning-record strong{color:#946200}.import-issue-log{display:grid;grid-template-columns:minmax(80px,1fr) minmax(0,3fr);gap:4px 12px;border-top:1px solid var(--line);margin:8px 0 0;padding-top:8px;font-size:12px}.import-issue-log dt{color:#64758a}.import-issue-log dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* v0.6.11 — one read-only description, edit on demand. */
+.description-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.description-head h3{margin:0}.description-pencil{display:inline-flex;align-items:center;justify-content:center;padding:6px;color:#2265a8;background:#f3f7fb;border:1px solid #c9d6e4}.description-pencil[hidden],.description-edit-text[hidden],.description-edit-table[hidden]{display:none!important}.description-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}.description-body>.tablewrap{margin-top:12px}.description-table{width:100%;table-layout:fixed;border-collapse:collapse}.description-table th,.description-table td{white-space:normal;overflow-wrap:anywhere;padding:10px;border-bottom:1px solid var(--line);text-align:left}.description-table th{background:#e8eff7}.description-table th:nth-child(1){width:34%}.description-table th:nth-child(3){width:19%}.description-table tbody tr:nth-child(even){background:#f5f8fb}.description-tabs,.description-actions{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.description-actions{justify-content:flex-end;margin:12px 0 0}.description-tab-active{background:#e4eefb;color:#205b8d;border-color:#acc8e5;font-weight:600}.description-input-table th:last-child{width:48px}.description-input-table input{width:100%;min-width:0;margin:0;padding:7px;border:1px solid #c9d6e4;border-radius:4px;font:inherit}.description-input-table td{padding:5px}.description-remove{color:#a62e37;padding:4px 9px}.description-edit-table>button{margin-top:10px}.description-operations{margin-top:12px}.description-body .empty{margin:0;color:#758494}.description-body .error:empty{display:none}
+
+/* v0.6.13 — unified object creation: header and actions stay visible. */
+.create-dialog{width:min(630px,94vw);padding:0;max-height:92dvh;overflow:hidden}.create-dialog form{display:flex;flex-direction:column;max-height:90dvh;margin:0}.create-dialog .dialog-head{flex:0 0 auto;padding:16px 20px;margin:0;border-bottom:1px solid var(--line);gap:10px}.create-dialog .dialog-head h2:focus{outline:none}.create-dialog #hclose{border-color:transparent;font-size:20px;line-height:1;padding:5px 9px}.create-dialog #hclose:focus-visible{outline:2px solid #3478b9;outline-offset:2px}.create-body{padding:10px 20px 14px;min-height:0;overflow:auto}.create-dialog .actions{position:static;flex:0 0 auto;padding:12px 20px;margin:0}.create-dialog fieldset{margin-top:12px}.create-dialog input,.create-dialog select{min-width:0}.create-dialog label{margin:8px 0}.create-dialog select:disabled{opacity:1;background:#f4f7fa;color:#40566d}.create-dialog .error{margin:8px 0 0}
+.create-dialog .create-body{padding-top:6px;padding-bottom:8px}.create-dialog label{margin:5px 0}.create-dialog input,.create-dialog select{padding:6px 8px;margin-top:4px}.create-dialog fieldset{margin-top:8px;padding:5px 12px 8px}.create-dialog .hint{margin:3px 0 2px}
+
+/* v0.6.14 — progressive hierarchy editor */
+.create-dialog{width:min(650px,94vw)}.create-dialog .create-body{padding:18px 22px 20px;display:grid;gap:14px}.create-dialog label{display:block;margin:0;font-weight:600}.create-dialog input,.create-dialog select{display:block;width:100%;margin-top:7px;padding:9px 10px;min-height:36px}.create-dialog fieldset{margin:0;padding:14px;border:1px solid var(--line);border-radius:6px;min-width:0}.create-dialog fieldset legend{padding:0 6px;font-weight:600;color:#255a8d}.create-dialog #chainfields{display:grid;gap:12px}.create-dialog .chain-level label{margin-top:12px}.create-dialog .chain-level select{margin-top:0}.create-dialog .form-grid{gap:14px}.create-dialog #reportfields>label{margin-top:14px}.create-dialog .hint{margin:6px 0 0}.create-dialog .chain-add{justify-self:start;color:#2265a8;background:#f3f7fb;padding:9px 13px}.create-dialog [hidden]{display:none!important}.create-dialog .actions{gap:10px}.create-dialog .error{margin:0}

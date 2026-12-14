@@ -7,6 +7,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from . import schema as s
 from .db import engine
 from app.imports.store import save_original
+from .original_cleanup import purge_documents, result_with_cleanup
 
 MAX_BYTES = 50 * 1024 * 1024
 
@@ -27,13 +28,15 @@ def attach(report_id, payload, name, replace=False):
             if old.format!='pdf':raise ValueError('У отчёта уже есть связь с документом другого формата. Не заменяем её автоматически.')
             if old.sha256==digest:return {'ok':True,'unchanged':True}
             if not replace:raise ValueError('PDF уже прикреплён. Подтвердите замену.')
-        key=save_original(payload,digest,'pdf')
+        key=digest+'.pdf'
         doc=c.execute(pg_insert(s.document).values(sha256=digest,byte_size=len(payload),format='pdf',storage_key=key).on_conflict_do_nothing(index_elements=['sha256']).returning(s.document.c.id)).scalar_one_or_none()
-        if doc is None:doc=c.execute(select(s.document.c.id).where(s.document.c.sha256==digest,s.document.c.format=='pdf')).scalar_one()
+        if doc is None:doc=c.execute(select(s.document.c.id).where(s.document.c.sha256==digest,s.document.c.format=='pdf').with_for_update()).scalar_one()
+        save_original(payload,digest,'pdf')
         c.execute(insert(s.document_upload).values(document_id=doc,original_name=name))
         c.execute(update(s.lab_report).where(s.lab_report.c.id==report_id).values(document_id=doc))
         c.execute(insert(s.event).values(actor='local_user',action='attach_report_pdf',entity='report',entity_id=report_id,details={'before':report.document_id,'after':doc,'sha256':digest,'name':name}))
-    return {'ok':True}
+        keys=purge_documents(c,[report.document_id])
+    return result_with_cleanup({'ok':True},keys,get_engine=engine)
 
 def metadata(report_id):
     d,r,u=s.document,s.lab_report,s.document_upload
@@ -62,5 +65,6 @@ def detach(report_id):
         fmt=c.execute(select(s.document.c.format).where(s.document.c.id==r.document_id)).scalar_one()
         if fmt!='pdf':raise ValueError('Связь с документом другого формата не изменена.')
         c.execute(update(s.lab_report).where(s.lab_report.c.id==report_id).values(document_id=None))
-        c.execute(insert(s.event).values(actor='local_user',action='detach_report_pdf',entity='report',entity_id=report_id,details={'before':r.document_id,'original_preserved':True}))
-    return {'ok':True}
+        keys=purge_documents(c,[r.document_id])
+        c.execute(insert(s.event).values(actor='local_user',action='detach_report_pdf',entity='report',entity_id=report_id,details={'before':r.document_id,'removed_original_keys':keys}))
+    return result_with_cleanup({'ok':True},keys,get_engine=engine)

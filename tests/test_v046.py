@@ -12,7 +12,7 @@ from app.imports import review, store
 from test_v043 import sample_pdf
 from test_v044 import PASSPORT
 
-BASE={'organization':'Test Org','field':'Test Field','well':'001A','pad':'15','report_number':'90/2024','report_date':'2024-07-23'}
+BASE={'organization':'Test Org','field':'Test Field','well':'001A','pad':'15','report_number':'DEMO-01','report_date':'2024-02-10'}
 
 
 def test_create_full_report_requires_identifiers_and_applies_default(monkeypatch):
@@ -27,7 +27,7 @@ def test_create_full_report_requires_identifiers_and_applies_default(monkeypatch
     assert c.post('/api/reports/create',json={**BASE,'formation_temp_c':-274}).status_code==422
     assert not seen
     assert c.post('/api/reports/create',json=BASE).json()['objects']['report']['id']==42
-    assert seen[-1]['formation_temp_c']==89 and seen[-1]['report_date']==date(2024,7,23)
+    assert seen[-1]['formation_temp_c']==89 and seen[-1]['report_date']==date(2024,2,10)
     assert c.post('/api/reports/create',json={**BASE,'formation_temp_c':90}).status_code==201
     assert seen[-1]['formation_temp_c']==90
 
@@ -59,19 +59,19 @@ def test_journal_only_route(monkeypatch):
 
 
 def test_preflight_rejects_bad_passport_and_preserves_existing():
-    selected=SimpleNamespace(number='001A',name='Test Field',report_number='90/2024',report_date=date(2024,7,23),pad='15',organization='Test Org')
+    selected=SimpleNamespace(number='001A',name='Test Field',report_number='DEMO-01',report_date=date(2024,2,10),pad='15',organization='Test Org')
     class Conn:
         def execute(self,*a):return self
         def one_or_none(self):return selected
     conn=Conn();before={'status':'validated','template':'report_modern','report_id':None,'confirmed':False,'purpose':'report','standard_passport':PASSPORT}
     review._check_assignment(conn,before,42,'report',True,True)
-    for k,v in [('client','Different'),('field','Different'),('well','1'),('pad','16'),('report_number','91'),('test_date','2024-07-24')]:
+    for k,v in [('client','Different'),('field','Different'),('well','1'),('pad','16'),('report_number','91'),('test_date','2024-02-11')]:
         with pytest.raises(ValueError):review._check_assignment(conn,{**before,'standard_passport':{**PASSPORT,k:v}},42,'report',True,True)
     for changes in [{'report_id':43,'confirmed':True},{'status':'rejected'},{'template':'journal'}]:
         with pytest.raises(ValueError):review._check_assignment(conn,{**before,**changes},42,'report',True,True)
     with pytest.raises(ValueError):review._check_assignment(conn,before,None,'report',True,True)
     with pytest.raises(ValueError):review._check_assignment(conn,before,42,'report',False,True)
-    with pytest.raises(ValueError):review._check_assignment(conn,{**before,'standard_passport':None,'passport_identity':{'test_date':'2024-07-24'}},42,'report',True,True)
+    with pytest.raises(ValueError):review._check_assignment(conn,{**before,'standard_passport':None,'passport_identity':{'test_date':'2024-02-11'}},42,'report',True,True)
 
 
 @pytest.mark.skipif(os.getenv('GRP_TEST_POSTGRES')!='1',reason='Requires real migrated PostgreSQL')
