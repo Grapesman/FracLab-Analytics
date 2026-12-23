@@ -7,6 +7,7 @@ stamp=$(date +%Y%m%d-%H%M%S)
 dir="backups/$stamp"
 mkdir "$dir"
 # Stop writers; do not make manual SQL changes during backup.
+docker compose up -d --wait db
 docker compose stop app
 if [[ "${GRP_BACKUP_KEEP_STOPPED:-0}" != 1 ]]; then
   trap 'docker compose start app >/dev/null || true' EXIT

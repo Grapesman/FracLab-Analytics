@@ -8,7 +8,8 @@ def test_import_pickers_and_default_target():
     assert 'id="ifiles"' in html and 'id="ifolder"' not in html
     assert 'id="importtarget"' in html and 'id="queuecount"' in html
     js=(Path(__file__).resolve().parents[1]/'app/static/app.js').read_text()
-    assert "sel.value=preferred??contextualReport()" in js
+    assert "fillImportCascade" in js and "contextualReport()" in js
+    assert all(f'id="{key}"' in html for key in ("importorg","importfield","importwell","importopid","importstage","importsection"))
     assert "__passport__" not in js
     assert "add(k+':ops'" not in js
 

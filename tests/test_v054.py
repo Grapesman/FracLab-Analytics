@@ -3,7 +3,7 @@ from hashlib import sha256
 import os,uuid
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import insert
+from sqlalchemy import insert, select
 from app.main import app
 from app.core import upload_history as h, schema as s
 
@@ -71,6 +71,7 @@ def test_history_postgres_excel_pdf_journal_and_warning(monkeypatch):
             add(s.event,actor='local_user',action='attach_report_pdf',entity='report',entity_id=rid,occurred_at=D.replace(hour=13),details={'after':pdf,'name':'report-specific.pdf'})
             _,up=doc('report.xlsx','xlsx');jid=add(s.import_job,upload_id=up,status='validated',template='report_modern')
             c.execute(insert(s.job_assignment).values(job_id=jid,report_id=rid,purpose='report',confirmed=True,updated_at=D))
+            revision=c.execute(select(s.job_assignment.c.updated_at).where(s.job_assignment.c.job_id==jid)).scalar_one().isoformat()
             add(s.candidate,job_id=jid,target='summary',value={'candidates':1,'warnings':0,'errors':0},status='review')
             add(s.candidate,job_id=jid,target='water',value={'values':{'name':'pH','value':6.8}},status='review')
             add(s.event,actor='local_user',action='assign_staging',entity='import_job',entity_id=jid,details={'passport_mismatch':{'Скважина':{'source':'1','target':'701'}}})
@@ -80,9 +81,9 @@ def test_history_postgres_excel_pdf_journal_and_warning(monkeypatch):
             out=h.history();g=next(g for g in out['groups'] if g['report_id']==rid)
             assert len(g['files'])==2 and g['files'][0]['name']=='report-specific.pdf' and g['files'][1]['state']=='warning'
             assert g['uploaded_at']==D.replace(hour=13) and g['attention']==1
-            add(s.event,actor='local_user',action='review_section_warning',entity='import_job',entity_id=jid,details={'report_id':rid,'category':'water','revision':D.isoformat(),'decision':'approved'})
+            add(s.event,actor='local_user',action='review_section_warning',entity='import_job',entity_id=jid,details={'report_id':rid,'category':'water','revision':revision,'decision':'approved'})
             g=next(g for g in h.history()['groups'] if g['report_id']==rid);assert g['files'][1]['state']=='warning' and g['attention']==1
-            add(s.event,actor='local_user',action='choose_report_passport',entity='import_job',entity_id=jid,details={'report_id':rid,'revision':D.isoformat(),'source':'manual'})
+            add(s.event,actor='local_user',action='choose_report_passport',entity='import_job',entity_id=jid,details={'report_id':rid,'revision':revision,'source':'manual'})
             g=next(g for g in h.history()['groups'] if g['report_id']==rid);assert g['files'][1]['state']=='reviewed' and g['attention']==0
             assert h.journal_rows(jj,0,50)['total']==1
             assert any(g['kind']=='journal' and g['files'][0]['job_id']==jj for g in out['groups'])

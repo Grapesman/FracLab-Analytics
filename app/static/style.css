@@ -201,3 +201,172 @@ main:has(.water-panel){padding:20px 16px;}
 
 /* v0.6.14 — progressive hierarchy editor */
 .create-dialog{width:min(650px,94vw)}.create-dialog .create-body{padding:18px 22px 20px;display:grid;gap:14px}.create-dialog label{display:block;margin:0;font-weight:600}.create-dialog input,.create-dialog select{display:block;width:100%;margin-top:7px;padding:9px 10px;min-height:36px}.create-dialog fieldset{margin:0;padding:14px;border:1px solid var(--line);border-radius:6px;min-width:0}.create-dialog fieldset legend{padding:0 6px;font-weight:600;color:#255a8d}.create-dialog #chainfields{display:grid;gap:12px}.create-dialog .chain-level label{margin-top:12px}.create-dialog .chain-level select{margin-top:0}.create-dialog .form-grid{gap:14px}.create-dialog #reportfields>label{margin-top:14px}.create-dialog .hint{margin:6px 0 0}.create-dialog .chain-add{justify-self:start;color:#2265a8;background:#f3f7fb;padding:9px 13px}.create-dialog [hidden]{display:none!important}.create-dialog .actions{gap:10px}.create-dialog .error{margin:0}
+.workflow-row{display:grid;grid-template-columns:110px 1fr auto;gap:12px;padding:12px 0;border-bottom:1px solid #dce5ed;overflow-wrap:anywhere}
+.workflow-row a{color:#185f9c}
+@media(max-width:760px){.workflow-row{grid-template-columns:1fr}}
+.series-row{display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid #e6edf2;padding:4px 8px;overflow-wrap:anywhere}
+.series-row label:last-child{flex-shrink:0;color:#44617d}
+.chart-grid label{min-width:0}
+.norm-table{margin-top:18px;border-top:1px solid #dce5ed;padding-top:12px}
+.norm-table .tablewrap{max-height:unset}
+.norm-table table td{white-space:normal;min-width:120px;vertical-align:top}
+.norm-table table th{white-space:normal;min-width:120px}
+.norm-table table td:first-child,.norm-table table th:first-child{min-width:155px}
+.norm-choice{padding:10px 12px;border:1px solid #e8dfcb;border-radius:6px;margin:10px 0;background:#fffaf0}
+.norm-choice[hidden],.norm-choice label[hidden]{display:none!important}
+
+.workflow-row{grid-template-columns:110px 1fr auto auto}
+@media(max-width:760px){.workflow-row{grid-template-columns:1fr}}
+
+/* Operation templates and structured stage data */
+.btn-link{display:inline-flex;align-items:center;padding:8px 13px;border:1px solid #b8cce2;border-radius:4px;background:#f4f8fc;color:#205d9a;text-decoration:none;font-weight:600;line-height:1.3}
+.btn-link:hover{background:#e5eff9}.btn-link:focus-visible{outline:2px solid #2265a8;outline-offset:2px}
+
+.section-staged .node-label,.section-staged strong,.section-staged .section-marker{color:#2265a8}.workflow-leaf-panel{max-width:none}.workflow-leaf-panel .tablewrap{overflow-x:auto}.workflow-leaf-panel .engineering-source-actions{display:flex;flex-wrap:wrap;gap:8px}.workflow-leaf-panel .integrity-warning{margin-top:12px}.workflow-leaf-panel .mapping-block{margin-top:12px}
+
+.import-mode-row{display:flex;align-items:center;gap:12px;margin:0 0 12px;flex-wrap:wrap}.import-mode-row label{font-weight:600}.import-mode-row select{flex:1;min-width:180px}.template-download-zone [hidden]{display:none!important}.water-stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:12px 0}.water-stat{padding:10px 12px;border:1px solid #d6e0e9;background:#f6f9fc;border-radius:6px;display:flex;flex-direction:column;gap:4px}.water-stat strong{font-size:20px;color:#234e76}.water-stat span{font-size:12px;color:#526174}.water-stat.warn strong{color:#946200}.water-stat.outside strong{color:#ad3030}.water-history-wrap{overflow:auto;max-height:62vh}.water-history-table{min-width:1600px;width:max-content}.water-history-table th{min-width:95px;max-width:180px;white-space:normal}.water-history-table td{padding:9px 10px;white-space:nowrap;max-width:270px;overflow-wrap:anywhere}.water-history-table td:nth-child(16){white-space:normal;min-width:200px}.water-outside{background:#ffdfdc!important;color:#972b22;font-weight:600}.water-uncertain{background:#fff1cf!important;color:#85560f;font-weight:600}
+
+.water-purpose{color:#2265a8;font-weight:600}
+
+/* Operation templates may have wide identifiers; wrap headers only between words. */
+.workflow-leaf-panel .clean-engineering-table th{min-width:78px;overflow-wrap:normal;word-break:normal;}
+.workflow-upload-panel .link-form{margin-bottom:8px;}
+#importoperation{width:100%;max-width:100%;}
+#operationtargetpath[hidden]{display:none;}
+
+/* Search stays in the same catalogue dialog as the existing import guidance. */
+.template-search{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;margin:14px 0 8px}
+.template-search label{font-weight:600;grid-column:1/-1}
+.template-search input{width:100%;min-width:0;padding:9px 10px}
+.template-search .hint{white-space:nowrap}
+.template-group-title{margin:16px 0 4px;color:#254d75;font-size:13px;font-weight:600}
+.template-rules h4{margin:12px 0 6px}
+/* v0.7.8: a shared visual vocabulary for every section. */
+.section-warning .node-label,.section-warning strong,.section-warning .section-marker,.section-warning .section-caption{color:#946200}
+.section-error .node-label,.section-error strong,.section-error .section-marker,.section-error .section-caption{color:#b12d2d}
+.section-tile.section-error{background:#fff2f1;border-color:#e8bbb8}
+.section-staged .section-caption{color:#2265a8}
+.section-tile.section-staged{background:#f1f7fd;border-color:#bed5ec}
+.section-marker{font-size:15px;line-height:1;flex:0 0 16px;text-align:center}
+.section-staged .section-marker{font-size:17px}
+.section-error .section-marker{font-size:18px}
+
+/* v0.7.9: independent well overview cards. */
+.well-operations{margin-top:16px}.well-operations>summary{font-weight:600;cursor:pointer}.well-operations>.tablewrap{margin-top:14px}.well-operations>.empty{margin-bottom:0}
+
+/* v0.7.10: same document actions and diagnostic presentation in both parent views. */
+.document-filename{font-weight:500;overflow-wrap:anywhere;white-space:normal}.document-row-actions{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}.document-row-actions button,.document-row-actions .btn-link{white-space:nowrap;margin:0}.document-row-actions .danger{color:#b92735;border-color:#e4a6ad;background:#fff}.document-row-actions .danger:hover{background:#fff0f1}.document-status{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.document-status-mark{font-size:16px;line-height:1;font-weight:700;min-width:12px;text-align:center}.document-issues-panel{margin-top:16px}.document-issues-panel h3{margin:0 0 12px}.document-issue-item{border-top:1px solid var(--line);padding:12px 0}.document-issue-item:last-child{padding-bottom:0}.document-issue-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}.document-issue-head small{display:block;margin-top:3px}.document-issue-head strong{overflow-wrap:anywhere}.document-issue-body>.hint{margin:6px 0 0}.document-issue-body>.water-issues{margin-top:8px}.document-no-issues{color:#26734c;margin:0}.document-reviewed,.document-rejected{margin-top:12px}.document-reviewed>summary,.document-rejected>summary{cursor:pointer;font-weight:600}.document-rejected>div{margin-top:10px}
+
+
+/* v0.7.11: independent, consistent diagnostics and per-file disclosure. */
+.diagnostics-panel{width:100%;max-width:none;min-width:0;margin-top:16px;padding:16px}
+.diagnostics-panel>.water-issues{margin-top:0}
+.diagnostics-panel>.water-issues>summary{color:var(--blue);font-weight:700}
+.diagnostics-panel>.water-issues>.water-issue-body{padding-top:10px}
+.water-issues>summary,.document-issue-head{list-style:none;position:relative}
+.water-issues>summary::-webkit-details-marker,.document-issue-head::-webkit-details-marker{display:none}
+.water-issues>summary::before{content:'';position:absolute;left:13px;top:12px;width:11px;height:13px;background:var(--blue);clip-path:polygon(0 0,100% 50%,0 100%)}
+.water-issues[open]>summary::before{transform:rotate(90deg);transform-origin:center}
+.water-issues>summary{padding-left:34px}
+.water-issues>summary:focus-visible,.document-issue-head:focus-visible,.document-reviewed>summary:focus-visible,.document-rejected>summary:focus-visible{outline:2px solid #3478b9;outline-offset:2px;border-radius:3px}
+.document-issue-details{padding:0;border-top:1px solid var(--line)}
+.document-issue-details>.document-issue-head{padding:12px 0;cursor:pointer;color:var(--blue);font-weight:700}
+.document-issue-head::before{content:'';flex:0 0 12px;width:12px;height:14px;margin-top:2px;background:var(--blue);clip-path:polygon(0 0,100% 50%,0 100%)}
+.document-issue-details[open]>.document-issue-head::before{transform:rotate(90deg);transform-origin:center}
+.document-issues-panel>h3,.input-documents-panel>.water-table-head>strong{font-size:14px;margin:0 0 12px}
+.document-issues-panel,.input-documents-panel,.diagnostics-panel{font-size:14px;line-height:1.45}
+.documents-table th,.documents-table td,.document-filename,.document-status{font-size:14px;line-height:1.45}
+.child-row,.section-tile,.section-tile-text{font-size:14px;line-height:1.45}
+.document-issue-title{display:grid;gap:2px;min-width:0;flex:1}
+.document-issue-title .hint{margin:0;font-weight:400}
+.document-issue-details>.document-issue-body{padding:0 0 14px 18px}
+.document-issue-body>.water-issues{margin-top:0}
+.document-issue-body>.issue-decision-actions{padding-left:0;padding-right:0}
+.document-issue-body>.hint{margin:6px 0 10px}
+@media(max-width:600px){.diagnostics-panel{padding:10px}.document-issue-details>.document-issue-body{padding-left:0}.document-issue-head{align-items:flex-start}.document-issue-head .document-status{white-space:normal;text-align:right}}
+
+/* v0.7.14: identical parent cards and disclosure controls. */
+.parent-sections-panel,.input-documents-panel,.document-issues-panel{width:100%;max-width:none;min-width:0;margin:16px 0;padding:18px;background:var(--panel)}
+.parent-sections-panel>h3,.input-documents-panel>.water-table-head>h3,.document-issues-panel>h3{font-size:16px;font-weight:650;line-height:1.45;color:#203047;margin:0 0 12px}
+.input-documents-panel>.water-table-head{margin:0 0 12px;align-items:center}
+.input-documents-panel>.water-table-head>h3{margin:0}
+.parent-sections-panel .section-empty-message,.input-documents-panel .section-empty-message{margin:0}
+.parent-sections-panel .node-label,.documents-table th,.documents-table td,.document-filename,.document-status,.document-issue-title>strong,.document-no-issues,.water-issues>summary,.document-reviewed>summary,.document-rejected>summary{font-size:14px;line-height:1.45}
+.document-issue-title .hint,.documents-table .hint{font-size:12px;line-height:1.45;color:#60748a}
+.documents-table .document-status,.document-issue-head .document-status{font-weight:500}
+.document-status-mark{font-size:16px;flex:0 0 16px;text-align:center;line-height:1}
+.diagnostics-panel{padding:18px;margin:16px 0;background:#fff}
+.diagnostics-panel>.water-issues{border:0;background:#fff;margin:0;color:inherit}
+.water-issues>summary,.document-issue-details>.document-issue-head,.document-reviewed>summary,.document-rejected>summary{color:var(--blue);font-weight:700;list-style:none;position:relative;cursor:pointer}
+.water-issues>summary::-webkit-details-marker,.document-issue-head::-webkit-details-marker,.document-reviewed>summary::-webkit-details-marker,.document-rejected>summary::-webkit-details-marker{display:none}
+.water-issues>summary::marker,.document-issue-head::marker,.document-reviewed>summary::marker,.document-rejected>summary::marker{content:''}
+.water-issues>summary{padding:10px 12px 10px 30px}
+.diagnostics-panel>.water-issues>summary{padding-left:23px}
+.document-reviewed>summary,.document-rejected>summary{padding:8px 0 8px 23px}
+.water-issues>summary::before,.document-issue-head::before,.document-reviewed>summary::before,.document-rejected>summary::before,.tree-arrow::before{content:'';display:block;width:9px;height:9px;box-sizing:border-box;border:solid currentColor;border-width:2px 2px 0 0;background:none;clip-path:none;transform:rotate(45deg);transform-origin:center;transition:transform .15s ease;border-radius:1px}
+.water-issues>summary::before{position:absolute;left:12px;top:15px}
+.diagnostics-panel>.water-issues>summary::before,.document-reviewed>summary::before,.document-rejected>summary::before{position:absolute;left:3px;top:15px}
+.document-issue-details>.document-issue-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px 2px;flex-wrap:nowrap}
+.document-issue-head::before{position:static;flex:0 0 9px;width:9px;height:9px;margin:5px 3px 0 1px}
+.water-issues[open]>summary::before,.document-issue-details[open]>.document-issue-head::before,.document-reviewed[open]>summary::before,.document-rejected[open]>summary::before{transform:rotate(135deg)}
+.tree-arrow{font-size:0;display:grid;place-items:center;height:20px;align-self:center}
+.tree-arrow::before{width:7px;height:7px}
+.tree-row[aria-expanded=true]>.tree-arrow::before{transform:rotate(135deg)}
+.document-issue-details>.document-issue-body{padding:0 0 14px 25px}
+.document-issue-body>.embedded-issues{border:0;background:transparent;margin:0}
+.embedded-issues>summary{display:none}
+.embedded-issues>.water-issue-body{padding-left:0;padding-right:0}
+.document-issue-head:hover,.water-issues>summary:hover,.document-reviewed>summary:hover,.document-rejected>summary:hover{color:#174f85}
+@media(max-width:600px){.parent-sections-panel,.input-documents-panel,.document-issues-panel,.diagnostics-panel{padding:12px}.document-issue-details>.document-issue-body{padding-left:0}.document-issue-details>.document-issue-head{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){.water-issues>summary::before,.document-issue-head::before,.document-reviewed>summary::before,.document-rejected>summary::before,.tree-arrow::before{transition:none}}
+/* Upload-history disclosures use the same chevron; journal diagnostics keep
+   a separate small disclosure rather than a nested bordered container. */
+.history-status{font-size:14px;font-weight:500;line-height:1.45}
+.history-title::before,.history-file-issues:not(.water-issues)>summary::before{content:'';position:absolute;display:block;width:9px;height:9px;box-sizing:border-box;border:solid currentColor;border-width:2px 2px 0 0;background:none;transform:rotate(45deg);border-radius:1px;left:2px;top:6px;color:var(--blue)}
+.history-group[open]>.history-summary .history-title::before,.history-file-issues[open]:not(.water-issues)>summary::before{content:'';transform:rotate(135deg)}
+.history-file-issues:not(.water-issues)>summary{position:relative;list-style:none;padding-left:22px;font-size:14px;font-weight:700;color:var(--blue)}
+.history-file-issues:not(.water-issues)>summary::-webkit-details-marker{display:none}
+.history-file-issues:not(.water-issues)>summary::marker{content:''}
+.diagnostics-panel .history-file-issues.water-issues{border:0;background:#fff;margin:0;padding:0}
+.diagnostics-panel .history-file-issues.water-issues>summary{color:var(--blue);font-size:14px;font-weight:700}
+
+/* v0.7.15: one compact non-interactive result when there are no outstanding issues. */
+.quiet-diagnostics>h3,.workflow-diagnostics-slot>h3{font-size:16px;font-weight:650;line-height:1.45;color:#203047;margin:0 0 12px}
+.quiet-diagnostics .document-no-issues{margin:0;font-size:14px;line-height:1.45}
+.quiet-diagnostics .document-status{font-weight:500}
+.diagnostics-panel .workflow-diagnostics-slot>.water-issues{margin:0;border:0;background:#fff}
+.chart-result[hidden]{display:none!important}
+.chart-controls>.chart-grid:first-child{margin:0 0 16px}
+.chart-controls>.link-form{margin:0}
+
+/* Uniform, compact chevrons for tree expansion. */
+.tree-arrow{font-size:0!important;position:relative;display:inline-flex!important;align-items:center;justify-content:center}
+.tree-arrow::before{content:'';width:6px;height:6px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(-45deg);transition:transform .12s}
+.tree-arrow.is-open::before{transform:rotate(45deg) translate(-1px,-1px)}
+dialog.panel{max-width:min(660px,92vw);width:100%;border:1px solid #d5dfeb;border-radius:8px;padding:20px;box-shadow:0 12px 40px #17314b33}
+dialog.panel::backdrop{background:#18344c60}
+
+.conductivity-scale{display:flex;align-items:center;gap:12px;padding:8px 0;font-size:13px}.conductivity-band{width:180px;height:12px;background:linear-gradient(to right,hsl(235 80% 47%),hsl(180 80% 47%),hsl(120 80% 47%),hsl(60 80% 47%),hsl(0 80% 47%));border-radius:3px}.conductivity-card{border:1px solid #d5dfeb;border-radius:6px;margin:12px 0;padding:12px}.conductivity-card svg{display:block;width:min(100%,850px);height:auto}.conductivity-card h4{margin:0 0 6px;font-size:14px}
+
+/* v0.7.18: consistent object dialogs, cascade and chart periods. */
+.object-dialog{width:min(520px,calc(100vw - 32px));padding:0;border:1px solid #c8d6e5;border-radius:10px;box-shadow:0 12px 40px #17314b33;color:#20334b;background:#fff}
+.object-dialog-body{padding:18px 22px;display:grid;gap:12px}
+.object-dialog .actions{padding:14px 22px;border-top:1px solid #e0e7ef}
+.rename-form{display:grid;gap:12px}.rename-form label{display:grid;gap:6px}.rename-form input{width:100%}.rename-form button{justify-self:end}
+.tree-context{min-width:215px;width:max-content;max-width:320px;padding:5px;border-radius:8px}.tree-context button{display:block;border:0;border-radius:5px;background:white;padding:9px 12px}.tree-context button:hover{background:#e8f1fa}.tree-context button.danger:hover{background:#fce8e7}
+.chart-date-grid{display:grid;grid-template-columns:repeat(2,minmax(150px,240px)) minmax(200px,1fr);align-items:end;gap:12px;margin:12px 0}.chart-date-grid[hidden]{display:none}.chart-date-grid label{display:grid;gap:6px}.chart-date-grid input[type=date]{width:100%;min-height:36px}.chart-date-grid .chart-compare-toggle{display:flex;align-items:center;gap:8px;min-height:36px}.chart-compare-toggle input{width:auto}.chart-controls .chart-grid select{min-height:36px}.chart-plot svg{touch-action:pan-y}
+@media(max-width:800px){.chart-date-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.chart-date-grid .chart-compare-toggle{grid-column:1/-1}}
+.import-cascade{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:9px 0}.import-cascade[hidden]{display:none}.import-cascade label{display:grid;gap:4px;font-size:13px;font-weight:600;min-width:0}.import-cascade select{min-height:34px;width:100%;margin:0}.import-target>select:not([hidden]){min-height:34px;margin:6px 0}.auto-row{display:grid;grid-template-columns:minmax(130px,1fr) minmax(150px,1fr) auto;gap:8px;align-items:start;padding:10px 0;border-bottom:1px solid #dfe7ef}.auto-row select{min-height:32px;width:100%;margin-bottom:5px}.auto-route{min-width:0}.auto-status{font-size:12px;overflow-wrap:anywhere}.auto-row .upload-name{overflow-wrap:anywhere}
+#deletemodal{border:1px solid #c8d6e5;border-radius:10px;padding:22px;box-shadow:0 12px 40px #17314b33}
+#deletemodal .reset-notice{background:#f4f7fa;color:#283e55;border:1px solid #d5e0eb;border-left:3px solid #a34a4a;border-radius:5px}
+
+.plot-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.plot-heading a{font-size:14px;font-weight:500}
+.plot-switch{display:flex;width:fit-content;margin:10px auto;padding:3px;border-radius:20px;background:#edf3fa;border:1px solid #d6e2ee}
+.plot-switch button{min-width:94px;border:0;border-radius:18px;background:transparent;color:#365472;padding:6px 15px}
+.plot-switch button[aria-pressed=true]{background:#2166a7;color:white}
+.inline-plot[hidden],.plot-switch+.tablewrap[hidden],.inline-plot:not([hidden])+.link-form{display:none!important}
+.plot-fields{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:12px auto}
+.plot-fields label{min-width:0;max-width:100%;display:grid;gap:4px;color:#42566b}
+.plot-fields select{max-width:min(360px,100%);min-width:0}
+.inline-plot{min-width:0}

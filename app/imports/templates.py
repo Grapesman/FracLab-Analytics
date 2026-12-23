@@ -27,7 +27,30 @@ def catalog():
 
 def workbook(key):
     if key not in SPECS:raise ValueError('Шаблон не найден.')
-    filename,label,purpose,section,sheets,instructions=SPECS[key]
+    return _generate(SPECS[key])
+
+def instrument_workbook(device,purpose):
+    from .validate import B,G,norm
+    if purpose not in ('sst','stability','rcp','experiments') or device not in ('brookfield','grace'):
+        raise ValueError('Неизвестный формат прибора.')
+    if device=='brookfield':
+        sheet='Raw Data'
+        headers=['Viscosity','Speed','% Torque','Shear Stress','Shear Rate','Temperature','Data Interval','Bob','Torque Multiplier','Date/Time','Bath Temperature','Pressure','Test Time','Raw Data']
+        rules=B
+        note='Test Time — ЧЧ:ММ:СС, Data Interval — ММ:СС.с. Время вводите текстом. Проверьте единицы в настройках прибора.'
+    else:
+        sheet='Detail'
+        headers=['Ramp NO','Cycle No','Ramp Step No','Elapsed Time(min)','Sample Temp (°C)','Pressure (psi)','Rotor(RPM)','Shear Rate(1/s)','Shear Stress ( Pa)','Viscosity (mPa.s)','Bath Temp(°C)','Fann dial reading(deg.)','PV','YP']
+        rules=G
+        note='Скопируйте строки Detail без заголовков. Время указывайте в минутах.'
+    cols=[]
+    for h in headers:
+        r=rules[norm(h)]
+        cols.append((h,r.key,'number' if r.kind=='int' else r.kind,r.required))
+    return _generate((purpose+'_'+device+'.xlsx',device.upper(),purpose,'Первичные измерения',[(sheet,cols,None)],note))
+
+def _generate(spec):
+    filename,label,purpose,section,sheets,instructions=spec
     w=Workbook();w.remove(w.active)
     for name,cols,marker in sheets:
         ws=w.create_sheet(name);header=2 if marker else 1

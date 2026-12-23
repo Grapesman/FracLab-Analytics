@@ -35,9 +35,9 @@ def test_pdf_api_contract(monkeypatch):
     def attach(r,b,n,replace):
         report_pdf.check_pdf(b,n);calls.append((r,b,n,replace));return {'ok':True}
     monkeypatch.setattr(report_pdf,'attach',attach)
-    monkeypatch.setattr(report_pdf,'metadata',lambda r:{'name':'Отчёт.pdf','byte_size':len(pdf)} if r==8 else None)
+    monkeypatch.setattr(report_pdf,'metadata',lambda r:{'id':12,'name':'Отчёт.pdf','byte_size':len(pdf)} if r==8 else None)
     monkeypatch.setattr(report_pdf,'read',lambda r:('Отчёт.pdf',pdf) if r==8 else (_ for _ in ()).throw(FileNotFoundError()))
-    monkeypatch.setattr(report_pdf,'detach',lambda r:{'ok':True})
+    monkeypatch.setattr(report_pdf,'detach',lambda r,expected_document_id=None:{'ok':True})
     assert c.post('/api/reports/8/pdf',files={'file':('a.pdf',pdf,'application/pdf')}).status_code==200
     assert calls==[(8,pdf,'a.pdf',False)]
     assert c.post('/api/reports/8/pdf',files={'file':('a.pdf',b'bad','application/pdf')}).status_code==422
@@ -109,7 +109,8 @@ def test_pdf_per_report_and_section_states(tmp_path,monkeypatch):
             add(s.candidate,job_id=j,target='summary',value={'candidates':1},status='review');add(s.candidate,job_id=j,target='hydration_curve',value={'target':'hydration_curve'},status='review')
             states=review.section_states(c,[r1,r2]);assert states[r1]['pdf']['state']=='available' and states[r1]['hydration']=={'state':'available','count':1} and states[r2]['hydration']['state']=='empty'
             assert states[r1]['sst']['state']=='empty';report_pdf.detach(r1);assert report_pdf.metadata(r1) is None and report_pdf.read(r2)[1]==pdf2
-            assert len(list(tmp_path.glob('*.pdf')))==2
+            # 0012 removes the replaced original, preserving the shared PDF.
+            assert [p.read_bytes() for p in tmp_path.glob('*.pdf')]==[pdf2]
             assert maintenance.delete_report(r2)['ok']
             assert c.execute(text("SELECT has_column_privilege('grp_viewer','core.lab_report','document_id','UPDATE')")).scalar_one() is False
         finally:tx.rollback()

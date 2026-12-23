@@ -45,6 +45,8 @@ def test_shear_three_axes_and_selection():
 def test_brookfield_explicit_confirmation():
     d=dataset([{'row':2,'values':{'interval':'00:10.0','viscosity_raw':100,'temperature_raw':90,'shear_rate_raw':100}}],target='brookfield')
     assert not charts.build(d,'stability')['curves']
+    assert any('без подтверждённых единиц' in n for n in charts.build(d,'stability')['notes'])
+    assert not any('Brookfield' in n for n in charts.build(dataset([row(0,200)]),'stability')['notes'])
     r=charts.build(d,'stability',confirmed_brookfield=True)
     assert r['curves'][0]['points'][0][0]==pytest.approx(1/6)
     assert charts.interval_minutes('00:60.0') is None
@@ -69,12 +71,12 @@ def test_normalized_series_import():
     assert suggest('temperature.xlsx')=='temperature'
 
 def test_bounds_in_normalized_series():
-    w=Workbook();s=w.active;s.title='Hydration';s.append(['Серия','Время, мин','Вязкость, сП','Нижняя граница, сП']);s.append(['А',20,30,31]);b=BytesIO();w.save(b);assert analyze(b.getvalue()).summary()['errors']==1
+    w=Workbook();s=w.active;s.title='Hydration';s.append(['Серия','Время, мин','Вязкость, сП','Нижняя граница, сП']);s.append(['А',20,30,31]);b=BytesIO();w.save(b);assert analyze(b.getvalue()).summary()['warnings']>=1 and analyze(b.getvalue()).summary()['errors']==0
 
 def test_chart_api_and_confirmation(monkeypatch):
     d=dataset([row(1,100,sample_temp_c=89),row(2,80,sample_temp_c=89)])
     monkeypatch.setattr(charts,'load',lambda *args:d)
-    c=TestClient(app);r=c.post('/api/charts',json={'kind':'stability','report_id':1});assert r.status_code==200 and len(r.json()['curves'])==2
+    c=TestClient(app);r=c.post('/api/charts',json={'kind':'stability','report_id':1});assert r.status_code==200 and len(r.json()['curves'])==3
     assert c.get('/api/charts/catalog?report_id=1').json()['catalog']
     assert c.post('/api/charts',json={'kind':'breakdown'}).status_code==422
     assert c.post('/api/charts',json={'kind':'custom','x':'bad','y':'bad'}).status_code==422

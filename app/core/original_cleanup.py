@@ -13,7 +13,7 @@ from . import schema as s
 from .db import engine
 
 log = logging.getLogger(__name__)
-KEY = re.compile(r'[0-9a-f]{64}\.(?:xls|xlsx|xlsm|xlsb|pdf)')
+KEY = re.compile(r'[0-9a-f]{64}\.(?:xls|xlsx|xlsm|xlsb|txt|csv|pdf)')
 WARNING = 'Записи удалены, но не все копии файлов удалось удалить из хранилища.'
 
 

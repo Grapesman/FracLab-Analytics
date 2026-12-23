@@ -29,10 +29,16 @@ def interval_minutes(v):
 def brookfield(rows):
     """Only called after user's confirmation of viscosity, temperature, shear and interval units."""
     elapsed=0;out=[]
+    timed=any(r['values'].get('test_time') for r in rows)
     for r in rows:
         v=r['values'];dt=interval_minutes(v.get('interval'))
-        if dt is None:return None
-        elapsed+=dt
+        if timed:
+            stamp=str(v.get('test_time','')).strip().replace(',','.')
+            m=re.fullmatch(r'(\d+):([0-5]\d):([0-5]\d(?:\.\d+)?)',stamp)
+            if not m:return None
+            elapsed=int(m[1])*60+int(m[2])+float(m[3])/60
+        elif dt is not None:elapsed+=dt
+        else:return None
         out.append({**r,'values':{**v,'elapsed_min':elapsed,'viscosity_mpas':v.get('viscosity_raw'),'sample_temp_c':v.get('temperature_raw'),'shear_rate_s_inv':v.get('shear_rate_raw')}})
     return out
 
@@ -57,12 +63,16 @@ def breakdown(rows,threshold,hold):
                 if tx-cross>=hold:return cross
     return None
 
-def load(field_id=None,report_id=None):
+def load(field_id=None,report_id=None,well_id=None,operation_id=None,date_from=None,date_to=None):
     a,j,u,t,rr,ww,ff=s.job_assignment,s.import_job,s.document_upload,s.candidate,s.lab_report,s.well,s.field
     with engine().connect().execution_options(isolation_level="REPEATABLE READ") as c:
-        q=select(a.c.job_id,a.c.purpose,j.c.status,u.c.original_name,rr.c.id.label('report_id'),rr.c.report_date,rr.c.report_number,ww.c.number.label('well'),ff.c.name.label('field')).select_from(a).join(j,j.c.id==a.c.job_id).join(u,u.c.id==j.c.upload_id).join(rr,rr.c.id==a.c.report_id).join(ww,ww.c.id==rr.c.well_id).join(ff,ff.c.id==ww.c.field_id).where(a.c.confirmed.is_(True))
+        q=select(a.c.job_id,a.c.purpose,j.c.status,u.c.created_at.label("uploaded"),u.c.original_name,rr.c.id.label('report_id'),rr.c.report_date,rr.c.report_number,rr.c.operation_id,ww.c.id.label('well_id'),ww.c.number.label('well'),ff.c.name.label('field')).select_from(a).join(j,j.c.id==a.c.job_id).join(u,u.c.id==j.c.upload_id).join(rr,rr.c.id==a.c.report_id).join(ww,ww.c.id==rr.c.well_id).join(ff,ff.c.id==ww.c.field_id).where(a.c.confirmed.is_(True))
         if report_id:q=q.where(rr.c.id==report_id)
         if field_id:q=q.where(ff.c.id==field_id)
+        if well_id:q=q.where(ww.c.id==well_id)
+        if operation_id:q=q.where(rr.c.operation_id==operation_id)
+        if date_from:q=q.where(rr.c.report_date>=date_from)
+        if date_to:q=q.where(rr.c.report_date<=date_to)
         jobs=c.execute(q.order_by(a.c.job_id).limit(301)).mappings().all()
         if len(jobs)>300:raise ValueError('Слишком много загрузок. Уточните фильтр.')
         from app.imports.review import assignment_warnings
@@ -102,20 +112,28 @@ def load(field_id=None,report_id=None):
                     waters.append({**meta,'date':passport.get('sample_date'),'source':passport.get('water_source'),'value':v['value'],'sheet':r['sheet'],'row':r['row']})
         return {'series':series,'water':waters,'notes':notes,'fields':FIELDS}
 
-def build(data,kind,confirmed_brookfield=False,threshold=None,hold=None,x=None,y=None,selected=None,source=None,shear=None,custom_mode="scatter"):
+def build(data,kind,confirmed_brookfield=False,threshold=None,hold=None,x=None,y=None,selected=None,source=None,shear=None,custom_mode="scatter",reference_id=None,tolerance_mode="columns",tolerance=None,history_ids=None,hydration_min=20):
     notes=list(data['notes']);out=[];records=[]
     def add(label,points,axis='left',mode='line',group=None):
         if points:out.append({'label':label,'points':points,'axis':axis,'mode':mode,'group':group})
-    def label(s):return f"скв. {s['well']} / отчёт {s['report_number']} · {s['original_name']} · {s['sheet']}"+(f" · {s['label']}" if s['label'] else '')+f" · загрузка №{s['job_id']}"+(f" / заголовок {s['header']}" if s.get('header') else '')
+    def label(s):return f"скв. {s['well']} / отчёт {s['report_number']} · {s['original_name']} · {s['sheet']}"+(f" · {s['label']}" if s['label'] else '')+f" · загрузка №{s['job_id']}" + (f" · {s['report_date']}" if s.get('report_date') else '') + (f" / заголовок {s['header']}" if s.get('header') else '')
     def xy(rows,x,y):return [[r['values'][x],r['values'][y],r['row']] for r in rows if number(r['values'].get(x)) and number(r['values'].get(y))]
+    reference=None
+    if reference_id:
+        from .corridor import limits, compare
+        ref=next((v for v in data['series'] if series_id(v)==reference_id),None)
+        if kind not in ('temperature','hydration') or not ref or ref['target']!=kind+'_curve' or ref['purpose'] not in (kind,'lab_series','report'):
+            raise ValueError('Нужна отдельная эталонная серия того же типа.')
+        reference=limits(ref['rows'],'elapsed_min' if kind=='hydration' else 'sample_temp_c',tolerance_mode,tolerance)
     series=[]
     for i,s in enumerate(data['series']):
+        if reference_id and series_id(s)==reference_id:continue
         if selected is not None and series_id(s) not in selected:continue
         rows=s['rows'];raw=s['target']=='brookfield'
         if raw and confirmed_brookfield:
             converted=brookfield(rows)
             if converted is not None:rows=converted
-            else:notes.append(f"{label(s)}: интервал не распознан, временная шкала недоступна.")
+            else:notes.append(f"{label(s)}: не удалось прочитать время испытания или интервал, временная шкала недоступна.")
         series.append((i,s,rows))
     if kind!='season' and len(series)>100:raise ValueError('Выберите не более 100 серий для одного графика.')
     axes=['Время, мин','Вязкость, сП','Температура, °C','Скорость сдвига, с⁻¹']
@@ -129,18 +147,20 @@ def build(data,kind,confirmed_brookfield=False,threshold=None,hold=None,x=None,y
             season=('Зима' if month in (12,1,2) else 'Весна' if month<=5 else 'Лето' if month<=8 else 'Осень')
             records.append({**w,'season':season})
         if len({w['season'] for w in records})<2:notes.append('Для оценки сезонности нужны пробы как минимум за два сезона; отдельные точки не подтверждают сезонную закономерность.')
-        for key in sorted({(w['field'],w['source']) for w in records}):
-            pts=sorted([[w['date'],w['value'],w['row']] for w in records if (w['field'],w['source'])==key]);add(' / '.join(key),pts,mode='scatter')
+        for key in sorted({(w['field'],str(w.get('well','')),w['source']) for w in records}):
+            pts=sorted([[w['date'],w['value'],w['row']] for w in records if (w['field'],str(w.get('well','')),w['source'])==key]);add(' / '.join(key),pts,mode='scatter')
     elif kind=='mineral_hydration':
-        axes=['Минерализация, мг/л','Вязкость на 20-й минуте, сП',None,None]
+        axes=['Минерализация, мг/л',f'Вязкость при t = {hydration_min:g} мин, сП',None,None]
         for i,s,rows in series:
             if s['target']!='hydration_curve' or s['purpose'] not in ('report','lab_series','hydration'):continue
             if any(r['values'].get('context_unverified') for r in rows):notes.append(f'{label(s)}: принадлежность вспомогательной кривой пробе воды не подтверждена.');continue
             matches=[w for w in data['water'] if w['report_id']==s['report_id'] and w['date'] and w['source'] and (not source or w['source']==source)]
             if len(matches)!=1:notes.append(f'{label(s)}: требуется ровно одна однозначная проба воды.');continue
-            v=at_time(rows,20)
-            if v is None:continue
-            w=matches[0];records.append({'series':label(s),'mineralization':w['value'],'viscosity_20':v[0],'method':v[1],'source':w['source'],'report_id':s['report_id']})
+            v=at_time(rows,hydration_min)
+            if v is None:
+                notes.append(f"{label(s)}: нет однозначных данных на {hydration_min:g} мин.")
+                continue
+            w=matches[0];records.append({'series':label(s),'mineralization':w['value'],'viscosity':v[0],'hydration_min':hydration_min,'method':v[1],'source':w['source'],'report_id':s['report_id']})
             add(label(s),[[w['value'],v[0],v[1]]],mode='scatter',group=i)
         notes.append('Сравнивайте только одинаковые рецептуры, температуру и режим сдвига; корреляция не доказывает причинность.')
     elif kind=='breakdown':
@@ -171,29 +191,59 @@ def build(data,kind,confirmed_brookfield=False,threshold=None,hold=None,x=None,y
             if any(r['values'].get('context_unverified') for r in rows):notes.append(f'{name}: кривая из вспомогательного листа; проверьте принадлежность пробе.')
             if kind=='hydration' and ((target=='hydration_curve' and purpose in ('report','lab_series','hydration')) or (target in ('grace_detail','brookfield','normalized_measurement') and purpose=='hydration')):
                 add(name,sorted(xy(rows,'elapsed_min','viscosity_mpas')),group=i)
-                for f,l in [('lower_mpas','нижняя'),('upper_mpas','верхняя')]:add(name+' · '+l,sorted(xy(rows,'elapsed_min',f)),mode='dash',group=i)
             elif kind=='temperature' and target=='temperature_curve' and purpose in ('report','lab_series','temperature'):
                 axes=['Температура, °C','Вязкость, сП',None,None];add(name,sorted(xy(rows,'sample_temp_c','viscosity_mpas')),group=i)
-                for f,l in [('lower_mpas','нижняя'),('upper_mpas','верхняя')]:add(name+' · '+l,sorted(xy(rows,'sample_temp_c',f)),mode='dash',group=i)
             elif kind in ('stability','sst','rcp') and target in ('grace_detail','brookfield','normalized_measurement') and (purpose in STABILITY if kind=='stability' else purpose==kind):
                 times=[r['values'].get('elapsed_min') for r in rows]
                 if any(not number(t) for t in times) or any(b<a for a,b in zip(times,times[1:])):
                     notes.append(f'{name}: временная шкала отсутствует или сбрасывается, ряд исключён.');continue
                 add(name,xy(rows,'elapsed_min','viscosity_mpas'),group=i)
                 add(name+' · температура',xy(rows,'elapsed_min','sample_temp_c'),axis='right',group=i)
-                if kind in ('sst','rcp'):add(name+' · скорость сдвига',xy(rows,'elapsed_min','shear_rate_s_inv'),axis='shear',mode='step',group=i)
+                if kind in ('sst','rcp','stability'):add(name+' · скорость сдвига',xy(rows,'elapsed_min','shear_rate_s_inv'),axis='shear',mode='step',group=i)
             elif kind=='custom':
                 if x not in FIELDS or y not in FIELDS:raise ValueError('Выберите числовые оси.')
                 axes=[FIELDS[x],FIELDS[y],None,None];add(name,sorted(xy(rows,x,y)) if custom_mode=='line' else xy(rows,x,y),mode=custom_mode,group=i)
-        if kind in ('stability','sst','rcp') and not confirmed_brookfield:notes.append('Brookfield: для временных кривых подтвердите единицы и интервал измерений либо используйте исходные величины в произвольном графике.')
+
         if kind in ('hydration','temperature') and not out:notes.append('Требуются нормализованные таблицы либо распознанные ссылки встроенных графиков. Старые вспомогательные листы могут не распознаться.')
+    for curve in out:
+        if history_ids and kind in ('hydration','temperature','sst','stability','rcp','custom') and curve['group'] is not None and series_id(data['series'][curve['group']]) in history_ids:
+            curve['history']=True
+            curve['label']='История · '+curve['label']
+    if kind in ('hydration','temperature','sst','stability','rcp','custom'):
+        newest={};color_groups={}
+        for curve in out:
+            if curve.get('group') is None:continue
+            row=data['series'][curve['group']]
+            key=(row.get('well_id',row['well']),row.get('operation_id'))
+            if row.get('report_date'):newest[key]=max(newest.get(key,''),row['report_date'])
+        for curve in out:
+            if curve.get('group') is None:continue
+            row=data['series'][curve['group']]
+            key=(row.get('well_id',row['well']),row.get('operation_id'))
+            if row.get('report_date') and row['report_date']<newest.get(key,''):curve['history']=True
+            if kind!='custom':
+                metric={'left':'Вязкость, сП','right':'Температура, °C','shear':'Скорость сдвига, с⁻¹'}[curve['axis']]
+                series_name=row['label'] or row['original_name']
+                curve['metric']=metric
+                curve['dimensions']=[series_name,f"скв. {row['well']}",row.get('report_date') or row['report_number']]
+                curve['legend']=f"{metric} ({series_name} · скв. {row['well']} · {row['report_date'] if row.get('report_date') else row['report_number']})"
+            recipe=(key,row['purpose'],row['label'] or row['sheet'])
+            curve['group']=color_groups.setdefault(recipe,len(color_groups))
+    if reference:
+        desc=label(ref)+' · '+('границы Excel' if tolerance_mode=='columns' else f'±{tolerance:g}'+('%' if tolerance_mode=='percent' else ' сП'))
+        compare(out,reference,desc,notes,records)
+    elif kind in ('temperature','hydration'):
+        notes.append('Эталон не выбран. Оценка допуска отключена.')
     if kind=='breakdown':notes.append('Распад: первое снижение ниже порога после превышения, линейная интерполяция пересечения, удержание подтверждается последовательными измерениями при выбранном сдвиге. Непрерывность между замерами не измеряется.')
-    if kind=='breakdown' and not confirmed_brookfield:notes.append('Brookfield: для расчёта распада сначала подтвердите единицы и интервал.')
+    if not confirmed_brookfield and kind in ('hydration','stability','sst','rcp','breakdown'):
+        purposes=STABILITY if kind in ('stability','breakdown') else {kind}
+        if any(s['target']=='brookfield' and s['purpose'] in purposes for _,s,_ in series):
+            notes.append('Исходные ряды Brookfield без подтверждённых единиц и шкалы времени не включены; исходные значения доступны в произвольном графике.')
     if not out:notes.append('Нет подходящих данных для выбранного графика. Проверьте назначение, привязку, единицы и журнал ошибок.')
-    return {'axes':axes,'curves':out,'records':records,'notes':list(dict.fromkeys(notes)),'catalog':[{'id':series_id(s),'label':label(s),'purpose':s['purpose'],'report_id':s['report_id'],'target':s['target'],'fields':sorted({k for r in s['rows'] for k,v in r['values'].items() if k in FIELDS and number(v)})} for i,s in enumerate(data['series'])],'fields':FIELDS}
+    return {'axes':axes,'curves':out,'records':records,'notes':list(dict.fromkeys(notes)),'catalog':[{'id':series_id(s),'label':label(s),'date':s.get('report_date'),'uploaded':s.get('uploaded'),'purpose':s['purpose'],'report_id':s['report_id'],'target':s['target'],'fields':sorted({k for r in s['rows'] for k,v in r['values'].items() if k in FIELDS and number(v)})} for i,s in enumerate(data['series'])],'fields':FIELDS}
 
 
-def journal_breakdown(field_id=None,report_id=None):
+def journal_breakdown(field_id=None,report_id=None,well_id=None,operation_id=None,date_from=None,date_to=None):
     """Read registered times from validated journal uploads, independently of measurement curves.
     Report filtering matches exact organization/field/well/pad/date, not an inferred report number.
     The chart labels every row with its source. No merging overlapping journals.
@@ -203,7 +253,9 @@ def journal_breakdown(field_id=None,report_id=None):
         q=select(oo.c.name.label('organization'),ff.c.name.label('field'),ww.c.number.label('well'),ww.c.pad,rr.c.report_date,rr.c.report_number).select_from(rr).join(ww,ww.c.id==rr.c.well_id).join(ff,ff.c.id==ww.c.field_id).join(oo,oo.c.id==ff.c.organization_id)
         if report_id:q=q.where(rr.c.id==report_id)
         if field_id:q=q.where(ff.c.id==field_id)
-        scope=c.execute(q).mappings().all() if report_id else []
+        if well_id:q=q.where(ww.c.id==well_id)
+        if operation_id:q=q.where(rr.c.operation_id==operation_id)
+        scope=c.execute(q).mappings().all() if report_id or well_id or operation_id else []
         fields=c.execute(select(oo.c.name,ff.c.name).select_from(ff).join(oo,oo.c.id==ff.c.organization_id).where(ff.c.id==field_id)).all() if field_id else []
         if report_id and not scope:return {'rows':[],'notes':['Выбранный отчёт не найден в области поиска.']}
         jobs=c.execute(select(j.c.id,u.c.original_name).join(u,u.c.id==j.c.upload_id).where(j.c.template=='journal',j.c.status=='validated').order_by(j.c.id)).all()
@@ -219,8 +271,12 @@ def journal_breakdown(field_id=None,report_id=None):
                 if scanned>100000:raise ValueError('Более 100 000 строк журналов. Используйте отдельный проверенный журнал.')
                 if r.get('status')=='error':continue
                 v=r.get('values',{})
-                if report_id and not any(all(v.get(k) is not None and str(v[k]).strip().casefold()==str(ref[k]).strip().casefold() for k in ('organization','field','well','pad')) and v.get('test_date')==str(ref['report_date']) for ref in scope):continue
+                if (report_id or well_id or operation_id) and not any(all(v.get(k) is not None and str(v[k]).strip().casefold()==str(ref[k]).strip().casefold() for k in ('organization','field','well','pad')) and (not report_id or v.get('test_date')==str(ref['report_date'])) for ref in scope):continue
                 if field_id and not any(str(v.get('organization','')).strip().casefold()==str(o).strip().casefold() and str(v.get('field','')).strip().casefold()==str(f).strip().casefold() for o,f in fields):continue
+                if date_from or date_to:
+                    try:day=date.fromisoformat(v.get('test_date'))
+                    except (ValueError,TypeError):continue
+                    if date_from and day<date_from or date_to and day>date_to:continue
                 if any(number(v.get(f'времядо{n}сп(мин)')) for n in (600,400,200,100)):
                     rows.append({'job_id':jid,'original_name':name,'sheet':r['sheet'],'row':r['row'],'values':v})
     if report_id:notes.append('Журнал: отбор по точному совпадению ДО, месторождения, скважины, куста и даты испытания. Это не подтверждённая привязка номера отчёта; номера тестов показываются отдельно.')

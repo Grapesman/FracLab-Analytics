@@ -13,7 +13,7 @@ def table(schema,name,*cols): return Table(name,metadata,pk(),*cols,schema=schem
 organization=table('core','organization',text('name'),text('display_name',True),UniqueConstraint('name'))
 field=table('core','field',fk('organization_id','core.organization.id'),text('name'),text('display_name',True),UniqueConstraint('organization_id','name'))
 well=table('core','well',fk('field_id','core.field.id'),text('number'),text('pad',True),text('description',True),text('operations_description',True),Column('description_rows',JSONB,nullable=False,server_default='[]'),text('display_name',True),UniqueConstraint('field_id','number'))
-frac_operation=table('core','frac_operation',fk('well_id','core.well.id'),text('operation_key'),Column('operation_date',Date),text('description',True),UniqueConstraint('well_id','operation_key'),UniqueConstraint('id','well_id',name='uq_operation_id_well'))
+frac_operation=table('core','frac_operation',fk('well_id','core.well.id'),text('operation_key'),Column('operation_date',Date),text('description',True),text('display_name',True),UniqueConstraint('well_id','operation_key'),UniqueConstraint('id','well_id',name='uq_operation_id_well'))
 document=table('raw','document',text('sha256'),Column('byte_size',BigInteger,nullable=False),text('format'),text('storage_key'),ts(),UniqueConstraint('sha256'),UniqueConstraint('storage_key'),CheckConstraint('byte_size >= 0',name='size'),CheckConstraint("sha256 ~ '^[0-9a-f]{64}$'",name='sha256'))
 document_upload=table('raw','document_upload',fk('document_id','raw.document.id'),text('original_name'),fk('well_id','core.well.id',True),ts())
 source_reference=table('raw','source_reference',fk('document_id','raw.document.id'),text('sheet'),text('cell'),text('original_value',True),text('formula',True),text('cached_value',True),text('value_type',True),UniqueConstraint('document_id','sheet','cell'))
@@ -35,3 +35,31 @@ journal_test=table('core','journal_test',fk('well_id','core.well.id',True),fk('d
 event=table('audit','event',ts('occurred_at'),text('actor'),text('action'),text('entity'),Column('entity_id',BigInteger),Column('details',JSONB))
 change=table('audit','change',fk('event_id','audit.event.id'),text('field_name'),Column('before_value',JSONB),Column('after_value',JSONB),text('reason'))
 job_assignment=Table('job_assignment',metadata,Column('job_id',BigInteger,ForeignKey('staging.import_job.id'),primary_key=True),fk('report_id','core.lab_report.id',True),text('purpose'),Column('confirmed',Boolean,nullable=False,server_default='false'),ts('updated_at'),schema='staging')
+
+stage_file=table('core','stage_file',
+    fk('operation_id','core.frac_operation.id'),Column('stage',Integer,nullable=False),
+    text('section'),fk('document_id','raw.document.id'),text('original_name'),ts(),
+    CheckConstraint('stage >= 0',name='stage_nonnegative'),
+    UniqueConstraint('operation_id','stage','section','document_id'))
+
+frac_stage=table('core','frac_stage',fk('operation_id','core.frac_operation.id'),
+    Column('number',Integer,nullable=False),ts(),UniqueConstraint('operation_id','number'),
+    CheckConstraint('number >= 0 AND number <= 9999',name='stage_range'))
+stage_file.append_constraint(ForeignKeyConstraint(['operation_id','stage'],['core.frac_stage.operation_id','core.frac_stage.number'],name='fk_file_operation_stage'))
+
+water_registry_file=table('core','water_registry_file',
+    fk('document_id','raw.document.id'),text('original_name'),
+    Column('rows',JSONB,nullable=False),Column('analysis',JSONB,nullable=False,server_default='{}'),ts(),fk('well_id','core.well.id',True),UniqueConstraint('document_id','well_id',postgresql_nulls_not_distinct=True))
+
+# Validated operational spreadsheet rows remain STAGING until a separate
+# engineering review feature is implemented. No synthetic data enter CORE.
+operation_dataset=table('staging','operation_dataset',
+    fk('stage_file_id','core.stage_file.id'),text('template_version'),
+    Column('synthetic',Boolean,nullable=False),Column('row_count',Integer,nullable=False),
+    Column('payload',JSONB,nullable=False),ts(),UniqueConstraint('stage_file_id'),
+    CheckConstraint('row_count > 0 AND row_count <= 10000',name='row_count'))
+
+# Added by 0017. Native originals may be assigned to a particular leaf;
+# an Excel dataset still belongs to the whole stage section.
+stage_file.append_column(text('leaf',True))
+operation_dataset.append_column(Column('summary',JSONB,nullable=False,server_default='{}'))

@@ -11,14 +11,14 @@ from .db import engine, database_url
 from .original_cleanup import result_with_cleanup
 
 # Explicitly preserve audit and the unit dictionary. Never reset sequences (audit IDs remain meaningful).
-RESET_TABLES = (s.job_assignment, s.issue, s.candidate, s.import_job,
+RESET_TABLES = (s.operation_dataset,s.stage_file,s.frac_stage,s.water_registry_file, s.job_assignment, s.issue, s.candidate, s.import_job,
     s.recipe_component, s.recipe, s.rheology_fit, s.measurement, s.experiment,
     s.lab_result, s.water_sample, s.journal_test, s.lab_report, s.frac_operation,
     s.source_reference, s.document_upload, s.document, s.well, s.field, s.organization, s.reagent)
 PRESERVED_TABLES = (s.unit, s.event, s.change)
 TABLE_NAMES = ', '.join(t.fullname for t in RESET_TABLES)
-KINDS = {'upload':s.import_job, **service.TABLES}
-LABELS={'organization':'name','field':'name','well':'number','operation':'operation_key','report':'report_number'}
+KINDS = {'upload':s.import_job,'water_registry_file':s.water_registry_file,'stage_file':s.stage_file, **service.TABLES}
+LABELS={'water_registry_file':'original_name','stage_file':'original_name','organization':'name','field':'name','well':'number','operation':'operation_key','report':'report_number'}
 
 
 def counts_on(conn):
@@ -38,6 +38,8 @@ def inventory(kind,offset,limit):
         if kind=='upload':
             u,a,r,w,f,o=s.document_upload,s.job_assignment,s.lab_report,s.well,s.field,s.organization
             q=select(t.c.id,u.c.original_name.label('name'),t.c.status,t.c.template,a.c.purpose,r.c.report_number,w.c.number.label('well'),f.c.name.label('field'),o.c.name.label('organization')).select_from(t).join(u,u.c.id==t.c.upload_id).outerjoin(a,a.c.job_id==t.c.id).outerjoin(r,r.c.id==a.c.report_id).outerjoin(w,w.c.id==r.c.well_id).outerjoin(f,f.c.id==w.c.field_id).outerjoin(o,o.c.id==f.c.organization_id)
+        elif kind in ('water_registry_file','stage_file'):
+            q=select(t.c.id,t.c.original_name.label('name'))
         else:
             q=select(t.c.id,t.c[LABELS[kind]].label('name')).select_from(t)
             if kind=='report':q=q.add_columns(t.c.report_date,t.c.operation_id)

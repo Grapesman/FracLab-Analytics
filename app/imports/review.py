@@ -263,9 +263,10 @@ def section_states(c,report_ids):
         for jid,target,n in c.execute(select(t.c.job_id,t.c.target,func.count()).where(t.c.job_id.in_(ids),t.c.target.not_in(['summary','raw_sheet_row','validation_issue'])).group_by(t.c.job_id,t.c.target)):
             totals[jid][target]=n
         for jid,v in c.execute(select(t.c.job_id,t.c.value).where(t.c.job_id.in_(ids),t.c.target=='summary')):summaries[jid]=v
-    def mark(rid,category,n,warning=False,reviewed=False):
+    def mark(rid,category,n,warning=False,reviewed=False,blocked=False):
         item=states[rid][category];item['count']+=n
-        if warning or item['state']=='warning':item['state']='warning'
+        if blocked or item['state']=='error':item['state']='error'
+        elif warning or item['state']=='warning':item['state']='warning'
         elif reviewed or item['state']=='reviewed':item['state']='reviewed'
         elif item['count']:item['state']='available'
     for r in jobs:
@@ -276,7 +277,7 @@ def section_states(c,report_ids):
             n=1 if category=='documents' else sum(counts.get(k,0) for k in TARGETS[category])
             if not n:continue
             st=(document_warning_state(r,summary,warnings.get(jid,{}),ok,counts,decisions) if category=='documents' else warning_state(r,summary,warnings.get(jid,{}),ok,category,decisions))
-            mark(rid,category,n if ok or category=='documents' else 0,st['blocked'] or st['can_review'] and not st['decision'],bool(st['decision'] or st.get('resolved_by_sections')))
+            mark(rid,category,n if ok or category=='documents' else 0,st['can_review'] and not st['decision'],bool(st['decision'] or st.get('resolved_by_sections')),st['blocked'])
     # Include existing approved CORE records, not just imported candidates.
     for category,tbl in [('water',s.water_sample),('recipes',s.recipe),('experiments',s.experiment)]:
         for rid,n in c.execute(select(tbl.c.report_id,func.count()).where(tbl.c.report_id.in_(report_ids)).group_by(tbl.c.report_id)):mark(rid,category,n)

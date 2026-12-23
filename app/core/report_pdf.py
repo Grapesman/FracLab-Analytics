@@ -57,10 +57,11 @@ def read(report_id):
     if sha256(payload).hexdigest()!=row['sha256']:raise ValueError('Контрольная сумма PDF не совпадает.')
     return row['name'] or 'report.pdf',payload
 
-def detach(report_id):
+def detach(report_id,expected_document_id=None):
     with engine().begin() as c:
         r=c.execute(select(s.lab_report.c.document_id).where(s.lab_report.c.id==report_id).with_for_update()).one_or_none()
         if r is None:raise ValueError('Отчёт не найден.')
+        if expected_document_id is not None and r.document_id!=expected_document_id:raise ValueError('PDF изменился. Обновите страницу перед удалением.')
         if r.document_id is None:return {'ok':True}
         fmt=c.execute(select(s.document.c.format).where(s.document.c.id==r.document_id)).scalar_one()
         if fmt!='pdf':raise ValueError('Связь с документом другого формата не изменена.')

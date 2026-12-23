@@ -28,3 +28,7 @@ private
 *.key
 GRP_patch_backup_*/
 GRP_v*_patch/
+
+# Deliberately generated, non-production water registry templates
+!app/reference/water_history_template.xlsx
+!app/reference/water_history_demo.xlsx

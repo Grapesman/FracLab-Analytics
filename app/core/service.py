@@ -166,11 +166,33 @@ def link_report(report_id, operation_id):
 def read_tree():
     with engine().connect().execution_options(isolation_level="REPEATABLE READ") as conn:
         rows={k:[dict(r) for r in conn.execute(select(t).order_by(t.c.id)).mappings()] for k,t in TABLES.items()}
+        water=s.water_registry_file
+        a=water.c.analysis
+        rows['water_registries']=[dict(r) for r in conn.execute(select(water.c.id,water.c.document_id,water.c.well_id,water.c.original_name,
+            func.jsonb_array_length(water.c.rows).label('row_count'),a['recognized'].as_boolean().label('recognized'),
+            a['errors'].as_integer().label('errors'),a['warnings'].as_integer().label('warnings'),
+            a['outside'].as_integer().label('outside'),a['uncertain'].as_integer().label('uncertain'))).mappings()]
+        from . import document_review
+        water_reviews=document_review.states(conn,'water_registry_file',[r['id'] for r in rows['water_registries']])
+        for r in rows['water_registries']:
+            r['content_review']=document_review.current(water_reviews.get(r['id']),r['document_id'])
+        # Only the last rejected attempt per exact stage/leaf is useful for the
+        # empty/error marker. Do not send the full audit log to the tree.
+        e=s.event;stage=e.c.details['stage'].astext;section=e.c.details['section'].astext;leaf=e.c.details['leaf'].astext
+        rows['stage_failures']=[dict(r) for r in conn.execute(select(e.c.entity_id.label('operation_id'),stage.label('stage'),section.label('section'),leaf.label('leaf'))
+            .where(e.c.action=='reject_operation_file',e.c.entity=='operation',e.c.entity_id.in_([r['id'] for r in rows['operation']]))
+            .distinct(e.c.entity_id,stage,section,leaf).order_by(e.c.entity_id,stage,section,leaf,e.c.id.desc())).mappings()]
+        rows['stages']=[dict(r) for r in conn.execute(select(s.frac_stage).order_by(s.frac_stage.c.number)).mappings()]
+        rows['stage_files']=[dict(r) for r in conn.execute(select(s.stage_file,s.document.c.format.label('format'),s.operation_dataset.c.row_count.label('dataset_rows'),s.operation_dataset.c.synthetic.label('dataset_synthetic'),s.operation_dataset.c.summary.label('dataset_summary')).join(s.document,s.stage_file.c.document_id==s.document.c.id).outerjoin(s.operation_dataset,s.stage_file.c.id==s.operation_dataset.c.stage_file_id).order_by(s.stage_file.c.id.desc())).mappings()]
+        stage_reviews=document_review.states(conn,'stage_file',[r['id'] for r in rows['stage_files']])
+        for r in rows['stage_files']:
+            r['content_review']=document_review.stage_state(stage_reviews.get(r['id']),r['document_id'],r['format'])
         counts={k:conn.execute(select(func.count()).select_from(t)).scalar_one() for k,t in {'journal':s.journal_test,'imports':s.import_job,'errors':s.issue,'measurements':s.measurement}.items()}
         from app.imports.review import section_states
         states=section_states(conn,[r['id'] for r in rows['report']])
         for r in rows['report']:r['sections']=states[r['id']]
-    return {'objects':rows,'counts':counts}
+    from .stage_templates import hierarchy
+    return {'objects':rows,'counts':counts,'workflow_leaves':hierarchy()}
 
 
 def check_health():
@@ -211,7 +233,7 @@ def save_note(kind,object_id,field,value):
     return {'ok':True}
 
 
-DISPLAY_KINDS={'organization','field','well','report'}
+DISPLAY_KINDS={'organization','field','well','report','operation'}
 
 def save_display_name(kind,object_id,value):
     """Change only the presentation label. Empty input restores canonical display."""
