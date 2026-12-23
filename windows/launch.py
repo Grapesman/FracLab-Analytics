@@ -139,6 +139,15 @@ if __name__=='__main__':
     os.chdir(ROOT)
     if '--smoke' in sys.argv:
         with tempfile.TemporaryDirectory() as tmp:
-            run(Path(tmp),True)
+            system32 = Path(os.environ['SystemRoot']) / 'System32'
+            account = subprocess.check_output([
+                system32 / 'whoami.exe', '/user', '/fo', 'csv', '/nh'
+            ], encoding='ascii', errors='replace')
+            sid = account.strip().rsplit(',', 1)[-1].strip('" ')
+            subprocess.run([
+                system32 / 'icacls.exe', tmp,
+                '/grant', f'*{sid}:(OI)(CI)F'
+            ], check=True)
+            run(Path(tmp), True)
     else:
-        run(Path(os.environ['LOCALAPPDATA'])/'FracLabAnalytics'/'Test-0723',False)
+        run(Path(os.environ['LOCALAPPDATA'])/'FracLabAnalytics'/'Test-0723', False)
