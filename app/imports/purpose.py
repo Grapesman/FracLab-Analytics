@@ -5,6 +5,8 @@ PURPOSES={'auto':'Автоматически / не определено','repor
 INSTRUMENTS={'grace_m5600','brookfield_pvs','normalized_measurements'}
 def suggest(name,template=None):
     n=Path(name).stem.casefold()
+    if template in INSTRUMENTS and re.fullmatch(r'(sst|stability|rcp)_(brookfield|grace)',n):
+        return n.split('_')[0]
     if template in ('report_modern','report_legacy') or n=='report':return 'report'
     if template=='journal' or n=='journal' or 'журнал' in n:return 'journal'
     if n in ('hydration','гидратация'):return 'hydration'

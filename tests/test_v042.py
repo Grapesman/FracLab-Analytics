@@ -69,10 +69,10 @@ def test_normalized_series_chart_and_time():
 def test_maintenance_allowlist_and_grants():
     assert set(dm.RESET_TABLES).isdisjoint(dm.PRESERVED_TABLES)
     assert set(dm.RESET_TABLES)|set(dm.PRESERVED_TABLES)==set(s.metadata.tables.values())
-    assert len(dm.RESET_TABLES)==21 and len(dm.PRESERVED_TABLES)==3
+    assert len(dm.RESET_TABLES)==25 and len(dm.PRESERVED_TABLES)==3
     assert all(fk.column.table in dm.RESET_TABLES for t in dm.RESET_TABLES for fk in t.foreign_keys if fk.column.table not in dm.PRESERVED_TABLES)
     m=runpy.run_path(str(Path(__file__).parents[1]/'alembic/versions/0007_ui_reset.py'))
-    assert set(m['TABLES'].split(', '))=={t.fullname for t in dm.RESET_TABLES}
+    assert set(m['TABLES'].split(', '))|{'core.stage_file','core.frac_stage','core.water_registry_file','staging.operation_dataset'}=={t.fullname for t in dm.RESET_TABLES}
     assert m['down_revision']=='0006'
 
 

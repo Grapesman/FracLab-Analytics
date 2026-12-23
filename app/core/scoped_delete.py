@@ -8,10 +8,10 @@ from .original_cleanup import purge_documents, result_with_cleanup
 
 # All mutable working tables are locked in the same order as full reset.
 # This prevents concurrent modifications between rechecking the plan and executing it.
-DELETE_ORDER=(s.job_assignment,s.issue,s.candidate,s.import_job,s.recipe_component,s.recipe,
+DELETE_ORDER=(s.operation_dataset,s.stage_file,s.water_registry_file,s.frac_stage,s.job_assignment,s.issue,s.candidate,s.import_job,s.recipe_component,s.recipe,
               s.rheology_fit,s.measurement,s.experiment,s.lab_result,s.water_sample,s.journal_test,
               s.lab_report,s.frac_operation,s.well,s.field,s.organization)
-LABELS={s.organization:'Дочерние общества',s.field:'Месторождения',s.well:'Скважины',
+LABELS={s.operation_dataset:'Структурированные данные этапов (STAGING)',s.water_registry_file:'Реестры проб воды',s.frac_stage:'Стадии ГРП',s.stage_file:'Документы этапов ГРП',s.organization:'Дочерние общества',s.field:'Месторождения',s.well:'Скважины',
         s.frac_operation:'Операции ГРП',s.lab_report:'Лабораторные отчёты',s.import_job:'Загрузки Excel',
         s.journal_test:'Записи лабораторных журналов',s.experiment:'Испытания',s.measurement:'Измерения',
         s.rheology_fit:'Аппроксимации',s.lab_result:'Лабораторные показатели',s.water_sample:'Пробы воды',
@@ -39,7 +39,11 @@ def plan(c,kind,id_):
         children(s.frac_operation,s.frac_operation.c.well_id,ids(s.well))
         children(s.lab_report,s.lab_report.c.well_id,ids(s.well))
         children(s.journal_test,s.journal_test.c.well_id,ids(s.well))
+        children(s.water_registry_file,s.water_registry_file.c.well_id,ids(s.well))
     reports=ids(s.lab_report); wells=ids(s.well)
+    children(s.stage_file,s.stage_file.c.operation_id,ids(s.frac_operation))
+    children(s.frac_stage,s.frac_stage.c.operation_id,ids(s.frac_operation))
+    children(s.operation_dataset,s.operation_dataset.c.stage_file_id,ids(s.stage_file))
     children(s.experiment,s.experiment.c.report_id,reports)
     children(s.water_sample,s.water_sample.c.report_id,reports)
     # Include any cross-reference, then reject it if it belongs to another report.
@@ -81,7 +85,7 @@ def execute(c,kind,id_,token):
     public,rows,raw_links,detach_reports=plan(c,kind,id_)
     if public['token']!=token:raise ValueError('Состав записей изменился. Откройте подтверждение заново.')
     # Capture original IDs before deleting their owners.
-    doc_ids={r['document_id'] for t in (s.lab_report,s.experiment,s.journal_test) for r in rows[t] if r.get('document_id') is not None}
+    doc_ids={r['document_id'] for t in (s.stage_file,s.water_registry_file,s.lab_report,s.experiment,s.journal_test) for r in rows[t] if r.get('document_id') is not None}
     doc_ids.update(r['document_id'] for r in raw_links)
     upload_ids={r['upload_id'] for r in rows[s.import_job]}
     for batch in batches(sorted(upload_ids)):

@@ -68,7 +68,18 @@ def binary_rows(data):
 
 def legacy_rows(data):
     import xlrd
-    w=xlrd.open_workbook(file_contents=data,on_demand=True)
+    try:
+        w=xlrd.open_workbook(file_contents=data,on_demand=True)
+    except xlrd.compdoc.CompDocError as exc:
+        # Some instrument writers pad the last sector chain. Read the declared
+        # Workbook stream only, retaining the complete original for storage.
+        if 'Workbook: size exceeds expected' not in str(exc):raise
+        doc=xlrd.compdoc.CompDoc(data)
+        entry=doc._dir_search(['Workbook'])
+        if not entry or not 0<entry.tot_size<=len(data):raise
+        stream=doc.get_named_stream('Workbook')
+        if not stream or len(stream)!=entry.tot_size or stream[:2]!=b'\x09\x08':raise
+        w=xlrd.open_workbook(file_contents=stream,on_demand=True)
     try:
         for s in w.sheets():
             if s.nrows*s.ncols>20_000_000:raise ValueError('Слишком большой лист XLS.')

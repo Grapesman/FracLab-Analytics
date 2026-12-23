@@ -34,7 +34,7 @@ with sync_playwright() as p:
     page.on('pageerror',lambda e:errors.append(str(e)));page.expose_function('mockRequest',route)
     html=re.sub(r'<(?:link|script)[^>]*?(?:/static/)[^>]*>(?:</script>)?', '', (root/'app/templates/index.html').read_text()).replace('{{version}}','0.6.14')
     page.set_content(html);page.add_style_tag(content=(root/'app/static/style.css').read_text());page.add_script_tag(content="window.fetch=async (url,opts={})=>{const r=await mockRequest(url,opts.body?JSON.parse(opts.body):null);return {ok:r.status<400,status:r.status,json:async()=>r.body};}")
-    for name in ('app.js','charts.js','maintenance.js'):page.add_script_tag(content=(root/'app/static'/name).read_text())
+    for name in ('workflow.js','app.js','charts.js','maintenance.js'):page.add_script_tag(content=(root/'app/static'/name).read_text())
     page.get_by_text('PostgreSQL подключён',exact=True).wait_for();loc=page.locator
     def fill(k,v):loc('#'+k).fill(v)
     def save(target):

@@ -27,7 +27,7 @@ def test_report_water_error_location_and_missing_header():
 def test_dialog_is_separate():
     html=TestClient(app).get('/').text
     assert 'id="importissuesmodal"' in html and 'id="importissuesclose"' in html
-    assert 'v0.6.14' in html
+    assert f'v{app.version}' in html
 
 
 def test_partial_curve_header_explains_missing_columns():

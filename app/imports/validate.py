@@ -164,6 +164,12 @@ def process_table(result,sheet,i,n,typ,m,end):
         last_n=rn;record={};sources={};start=len(result.issues)
         for col,r in m.items():
             c=cells.get(col,Cell(None));key=r.key if r.key not in sources else r.key+'@'+address(n,col);sources[key]=address(rn,col)
+            if typ=='brookfield' and r.key in ('bob','torque_multiplier') and c.error and not r.required:
+                result.issue(sheet,rn,col,'instrument_metadata',f'{rows[i][1][col].value}: ошибка Excel в реквизитах прибора. Проверьте конфигурацию.','warning',c)
+                continue
+            if typ=='grace_fit' and c.value=='N/A' and not r.required and not c.error:
+                result.issue(sheet,rn,col,'fit_missing','GRACE не выдал параметр аппроксимации. Значение пропущено.','warning')
+                continue
             try:
                 if typ=='journal' and r.kind=='date' and result.format=='xlsb' and isinstance(c.value,(float,int)) and not isinstance(c.value,bool):
                     # XLSB reader exposes serials without cell styles. Do not silently assume epoch.
@@ -180,7 +186,10 @@ def process_table(result,sheet,i,n,typ,m,end):
             except (ValueError,OverflowError) as e:result.issue(sheet,rn,col,'invalid_value',f'{rows[i][1][col].value}: {e}',cell=c,expected=r.kind)
         if typ in ('hydration_curve','temperature_curve'):
             lo,hi,mid=(record.get(k) for k in ('lower_mpas','upper_mpas','viscosity_mpas'))
-            if mid is not None and (lo is not None and lo>mid or hi is not None and hi<mid):result.issue(sheet,rn,None,'bounds','Вязкость находится вне заданных границ.')
+            if lo is not None and hi is not None and lo>hi:
+                result.issue(sheet,rn,None,'bounds','Нижняя граница выше верхней.')
+            elif mid is not None and (lo is not None and lo>mid or hi is not None and hi<mid):
+                result.issue(sheet,rn,None,'bounds','Вязкость находится вне заданных границ.','warning')
         t=record.get('elapsed_min') if typ!='hydration_curve' else None
         if typ=='normalized_measurement' and t is not None:
             series=record.get('series')

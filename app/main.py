@@ -11,7 +11,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app.core import service
 
 BASE=Path(__file__).parent
-app=FastAPI(title='ГРП | Информационно-аналитическая система',version='0.6.14',docs_url=None,redoc_url=None)
+app=FastAPI(title='ГРП | Информационно-аналитическая система',version='0.7.23',docs_url=None,redoc_url=None)
 app.add_middleware(TrustedHostMiddleware,allowed_hosts=['localhost','127.0.0.1','testserver'])
 app.mount('/static',StaticFiles(directory=BASE/'static'),name='static')
 templates=Jinja2Templates(directory=BASE/'templates')
@@ -260,12 +260,25 @@ def reprocess(job_id:int):
     try:return import_store.reprocess_job(job_id)
     except (ValueError,OSError) as e:raise HTTPException(422,'Не удалось повторно обработать сохранённый оригинал. Проверьте журнал.') from e
 
-from app.core import charts, maintenance
+from app.core import charts, maintenance, extended_charts
 from typing import Literal
 class ChartInput(BaseModel):
-    kind:Literal['season','mineral_hydration','hydration','temperature','stability','sst','breakdown','rcp','custom']
+    kind:str
+    well_id:int|None=Field(default=None,gt=0)
+    operation_id:int|None=Field(default=None,gt=0)
+    stage:int|None=Field(default=None,ge=0,le=9999)
+    date_from:date|None=None
+    date_to:date|None=None
+    water_parameter:str|None=None
     field_id:int|None=Field(default=None,gt=0)
     report_id:int|None=Field(default=None,gt=0)
+    norm_id:str|None=Field(default=None,max_length=100)
+    norm_confirmed:bool=False
+    hydration_min:float=Field(default=20,ge=0,allow_inf_nan=False)
+    reference_id:str|None=None
+    tolerance_mode:Literal['columns','absolute','percent']='columns'
+    tolerance:float|None=Field(default=None,gt=0,allow_inf_nan=False)
+    history_ids:list[str]=Field(default_factory=list,max_length=100)
     confirmed_brookfield:bool=False
     threshold:float|None=Field(default=None,ge=0,allow_inf_nan=False)
     hold:float|None=Field(default=None,gt=0,allow_inf_nan=False)
@@ -280,18 +293,26 @@ class ChartInput(BaseModel):
 @app.post('/api/charts')
 def chart(data:ChartInput):
     params=data.model_dump();field=params.pop('field_id');report=params.pop('report_id')
+    scope={k:params.pop(k) for k in ('well_id','operation_id','date_from','date_to')}
+    stage=params.pop('stage');water_parameter=params.pop('water_parameter')
     mode=params.pop('breakdown_source')
+    norm=params.pop('norm_id');confirmed=params.pop('norm_confirmed')
     try:
-        if params['kind']=='breakdown' and mode=='journal':return charts.build_journal_breakdown(charts.journal_breakdown(field,report),params['threshold'])
-        return charts.build(charts.load(field,report),**params)
+        if scope['date_from'] and scope['date_to'] and scope['date_from']>scope['date_to']:raise ValueError('Дата начала позже даты окончания.')
+        if params['kind'] in extended_charts.WATER_KINDS:return extended_charts.water(params['kind'],field,report_id=report,water_parameter=water_parameter,**scope)
+        if params['kind'] in extended_charts.SPECS:return extended_charts.operation(params['kind'],field,report_id=report,stage=stage,**scope)
+        if params['kind'] not in ('season','mineral_hydration','hydration','temperature','stability','sst','breakdown','rcp','custom'):raise ValueError('Неизвестный график.')
+        if norm and params['kind'] not in ('hydration','stability'):raise ValueError('Норматив доступен для гидратации и стабильности.')
+        if params['kind']=='breakdown' and mode=='journal':return charts.build_journal_breakdown(charts.journal_breakdown(field,report,**{k:v for k,v in scope.items() if v is not None}),params['threshold'])
+        return requirements.with_norm(charts.build(charts.load(field,report,**{k:v for k,v in scope.items() if v is not None}),**params),params['kind'],norm,confirmed)
     except ValueError as e:raise HTTPException(422,str(e)) from e
 
 @app.get('/api/charts/catalog')
-def chart_catalog(field_id:int|None=Query(None,gt=0),report_id:int|None=Query(None,gt=0)):
+def chart_catalog(field_id:int|None=Query(None,gt=0),report_id:int|None=Query(None,gt=0),well_id:int|None=Query(None,gt=0),operation_id:int|None=Query(None,gt=0),date_from:date|None=None,date_to:date|None=None):
     try:
-        data=charts.load(field_id,report_id)
+        data=charts.load(field_id,report_id,well_id,operation_id,date_from,date_to)
         built=charts.build(data,'custom',x='elapsed_min',y='viscosity_mpas',selected=[])
-        return {'catalog':built['catalog'],'fields':built['fields'],'sources':sorted({w['source'] for w in data['water'] if w['source']}),'notes':data['notes']}
+        return {'catalog':built['catalog'],'norms':requirements.catalog()['markers'],'fields':built['fields'],'sources':sorted({w['source'] for w in data['water'] if w['source']}),'notes':data['notes']}
     except ValueError as e:raise HTTPException(422,str(e)) from e
 
 class DeleteInput(BaseModel):
@@ -336,12 +357,10 @@ def well_description(well_id:int,data:WellDescriptionInput):
     except ValueError as e:raise HTTPException(422,str(e)) from e
 
 
-@app.get('/api/reports/{report_id}/documents/archive')
-def documents_archive(report_id:int):
-    from app.core import document_bundle
+def stream_document_archive(builder,key):
     from fastapi.responses import StreamingResponse
     from urllib.parse import quote
-    try:name,archive=document_bundle.build(report_id)
+    try:name,archive=builder(key)
     except OSError as e:raise HTTPException(404,'Один из оригиналов отсутствует или нет прикреплённых документов.') from e
     except ValueError as e:raise HTTPException(409,str(e)) from e
     def chunks():
@@ -349,6 +368,36 @@ def documents_archive(report_id:int):
             while chunk:=archive.read(1024*1024):yield chunk
         finally:archive.close()
     return StreamingResponse(chunks(),media_type='application/zip',headers={'Content-Disposition':"attachment; filename*=UTF-8''"+quote(name,safe=''),'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
+
+@app.get('/api/reports/{report_id}/documents/archive')
+def documents_archive(report_id:int):
+    from app.core.document_bundle import build
+    return stream_document_archive(build,report_id)
+
+@app.get('/api/wells/{well_id}/input-documents/archive')
+def input_documents_archive(well_id:int):
+    from app.core.document_bundle import build_input_control
+    return stream_document_archive(build_input_control,well_id)
+
+@app.get('/api/wells/{well_id}/lab-documents/archive')
+def lab_documents_archive(well_id:int):
+    from app.core.document_bundle import build_lab_documents
+    return stream_document_archive(build_lab_documents,well_id)
+
+
+class ArchiveItem(BaseModel):
+    kind: str
+    id: int = Field(gt=0)
+    document_id: int | None = None
+
+class ArchiveSelection(BaseModel):
+    items: list[ArchiveItem] = Field(min_length=1,max_length=5000)
+
+@app.post('/api/documents/archive')
+def selected_documents_archive(body:ArchiveSelection):
+    from app.core.document_bundle import build_selection
+    return stream_document_archive(build_selection,body.items)
+
 
 @app.get('/api/imports/{job_id}/original')
 def original(job_id:int):
@@ -433,7 +482,7 @@ def pdf_check(file:UploadFile=File(...)):
 @app.get('/api/reports/{report_id}/pdf')
 def pdf_info(report_id:int):
     row=report_pdf.metadata(report_id)
-    return {'attached':bool(row), 'name':row['name'] if row else None,'size':row['byte_size'] if row else None}
+    return {'attached':bool(row), 'name':row['name'] if row else None,'size':row['byte_size'] if row else None,'document_id':row['id'] if row else None}
 
 @app.post('/api/reports/{report_id}/pdf')
 def pdf_attach(report_id:int,file:UploadFile=File(...),replace:bool=Form(False)):
@@ -452,9 +501,12 @@ def pdf_view(report_id:int,download:bool=False):
     except ValueError as e:raise HTTPException(409,str(e)) from e
     return Response(payload,media_type='application/pdf',headers={'Content-Disposition':('attachment' if download else 'inline')+"; filename*=UTF-8''"+quote(name,safe=''),'X-Content-Type-Options':'nosniff','Cache-Control':'no-store','Content-Security-Policy':"frame-ancestors 'self'"})
 
+class PDFDetachInput(DeleteInput):
+    expected_document_id:int|None=Field(default=None,gt=0)
+
 @app.post('/api/reports/{report_id}/pdf/detach')
-def pdf_detach(report_id:int,data:DeleteInput):
-    try:return report_pdf.detach(report_id)
+def pdf_detach(report_id:int,data:PDFDetachInput):
+    try:return report_pdf.detach(report_id,expected_document_id=data.expected_document_id)
     except ValueError as e:raise HTTPException(422,str(e)) from e
 
 
@@ -493,3 +545,26 @@ def scoped_delete_apply(kind:str,object_id:int,data:BranchDeleteInput):
     try:return scoped_delete.remove(kind,object_id,data.token)
     except IntegrityError as e:raise HTTPException(409,'Есть непредусмотренные связанные записи. Ничего не удалено.') from e
     except ValueError as e:raise HTTPException(409,str(e)) from e
+
+from app.core.workflow import router as workflow_router
+app.include_router(workflow_router)
+
+from app.core import requirements
+
+@app.get('/api/requirements')
+def reference_requirements():return requirements.catalog()
+
+from app.core.water_registry import router as water_registry_router
+app.include_router(water_registry_router)
+
+from app.core.import_library import router as import_library_router
+app.include_router(import_library_router)
+
+from app.core.bundle_import import router as bundle_import_router
+app.include_router(bundle_import_router)
+
+from app.core.document_review import router as document_review_router
+app.include_router(document_review_router)
+
+from app.core.import_detect import router as import_detect_router
+app.include_router(import_detect_router)

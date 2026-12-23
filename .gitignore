@@ -52,3 +52,12 @@ GRP_v*_patch/
 .vscode/
 .coverage
 htmlcov/
+
+# Field telemetry stays outside source control
+*.txt
+!requirements.txt
+!requirements-dev.txt
+
+# Deliberately generated, non-production water registry templates
+!app/reference/water_history_template.xlsx
+!app/reference/water_history_demo.xlsx

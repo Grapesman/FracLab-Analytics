@@ -47,12 +47,36 @@ async function showFailedImport(id,name,kind){
  await page();
 }
 $('dbmanage').onclick=()=>openMaintenance();$('resetcancel').onclick=()=>{if(!maintenanceBusy)$('resetmodal').close();};$('resetmodal').addEventListener('cancel',e=>{if(maintenanceBusy)e.preventDefault();});
-// Read-only template catalog in a separate dialog. Opening it does not touch the import queue.
-let guideLoaded=false,guideLoading=false;
+// Read-only template catalogue in the original separate dialog. Search inside
+// the selected group; downloads never mutate or reset the import queue.
+let guideRows=[],guideRequest=0;
 const templateDescriptions={report:'Паспорт отчёта, состав воды, рецептуры и реагенты.',hydration:'Измерения вязкости во времени при гидратации.',temperature:'Зависимость вязкости от температуры.',sst:'Устойчивость жидкости при изменении скорости сдвига.',stability:'Стабильность жидкости и время распада по рецептурам.',rcp:'Результаты испытаний RCP.',journal:'Сводный журнал лабораторных испытаний по скважинам и датам.'};
-async function renderTemplateGuide(){if(guideLoaded||guideLoading)return;guideLoading=true;const p=$('templatecatalog');p.replaceChildren(el('p','sub','Загрузка шаблонов…'));try{const catalog=await api('/api/import-templates');p.replaceChildren();
- for(const row of catalog){const item=el('div','template-item'),top=el('div','template-top'),info=el('div','template-info');info.append(el('strong',null,row.filename),el('p','hint',templateDescriptions[row.id]||row.label+' · '+row.section));const a=el('a','download-link template-single-download');a.href='/api/import-templates/'+encodeURIComponent(row.id);a.download=row.filename;a.title='Скачать '+row.filename;a.setAttribute('aria-label',a.title);a.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>';top.append(info,a);item.append(top);const d=el('details','mapping-block template-rules');d.append(el('summary',null,'Столбцы и правила заполнения'),el('p','hint',row.instructions));for(const sh of row.sheets){d.append(el('h4',null,sh.name));const list=el('div','template-columns');for(const col of sh.columns)list.append(el('span',col.required?'required-column':'optional-column',col.header+(col.required?' *':'')));d.append(list);}item.append(d);p.append(item);}guideLoaded=true;
- }catch(e){p.replaceChildren(el('p','error',e.message));const retry=el('button',null,'Повторить');retry.onclick=renderTemplateGuide;p.append(retry);}finally{guideLoading=false;}}
-$('opentemplates').onclick=()=>{if(running)return;const d=$('templatemodal');if(d.open)return;d.showModal();$('templatetitle').focus({preventScroll:true});d.querySelector('.import-body').scrollTop=0;renderTemplateGuide();};
+function templateSearchText(row){return [row.filename,row.label,row.section,row.instructions,...(row.keywords||[]),...row.sheets.flatMap(s=>[s.name,s.label,...s.columns.map(c=>c.header)])].filter(Boolean).join(' ').toLocaleLowerCase('ru').replace(/ё/g,'е');}
+function renderTemplateRows(){
+ const panel=$('templatecatalog'),query=$('templatesearch').value.trim().toLocaleLowerCase('ru').replace(/ё/g,'е').split(/\s+/).filter(Boolean);
+ const rows=guideRows.filter(row=>query.every(term=>templateSearchText(row).includes(term)));
+ $('templatecount').textContent=rows.length+' / '+guideRows.length;
+ panel.replaceChildren();
+ if(!rows.length){panel.append(el('p','section-empty-message','Ничего не найдено. Попробуйте другое название файла, листа или показателя.'));return;}
+ let lastGroup='';
+ for(const row of rows){
+  const label=row.kind==='operation'?(workflowSections[row.operation_section]?.[0]||row.section):row.id==='water-history'?'История исследований источников воды':row.id==='journal'?'Журнал лабораторных испытаний':'Стационарные лабораторные исследования и рабочие рецептуры';
+  if((importGroup==='all'||importGroup==='auto')||importMode==='operation'){if(lastGroup!==label){panel.append(el('h3','template-group-title',label));lastGroup=label;}}
+  const item=el('div','template-item'),top=el('div','template-top'),info=el('div','template-info');
+  info.append(el('strong',null,row.filename),el('p','hint',templateDescriptions[row.id]||row.label));
+  if(row.kind==='operation')info.append(el('p','hint',row.sheets.slice(1).map(s=>s.label||s.name).join(' · ')));
+  const a=el('a','download-link template-single-download');a.href=templateLibraryURL(row.id);a.download='';a.title='Скачать '+row.filename;a.setAttribute('aria-label',a.title);a.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>';top.append(info,a);item.append(top);
+  const d=el('details','mapping-block template-rules');d.append(el('summary',null,'Столбцы и правила заполнения'),el('p','hint',row.instructions),el('p','hint','* — обязательные поля соответствующей заполненной таблицы.'));
+  for(const sh of row.sheets){d.append(el('h4',null,sh.name));const list=el('div','template-columns');for(const col of sh.columns)list.append(el('span',col.required?'required-column':'optional-column',col.header+(col.required?' *':'')));d.append(list);}
+  item.append(d);panel.append(item);
+ }
+}
+async function renderTemplateGuide(){
+ const generation=++guideRequest,group=importGroup==='auto'?'all':importGroup,p=$('templatecatalog');guideRows=[];$('templatecount').textContent='';p.replaceChildren(el('p','sub','Загрузка шаблонов…'));
+ try{const rows=await api('/api/template-library?'+new URLSearchParams({group}));if(generation!==guideRequest||!$('templatemodal').open)return;guideRows=rows;renderTemplateRows();}
+ catch(e){if(generation!==guideRequest)return;p.replaceChildren(el('p','error',e.message));const retry=el('button',null,'Повторить');retry.onclick=renderTemplateGuide;p.append(retry);}
+}
+$('templatesearch').oninput=renderTemplateRows;
+$('opentemplates').onclick=()=>{if(running)return;const d=$('templatemodal');if(d.open)return;$('templatesearch').value='';d.showModal();$('templatetitle').focus({preventScroll:true});d.querySelector('.import-body').scrollTop=0;renderTemplateGuide();};
 $('templateclose').onclick=()=>$('templatemodal').close();
-$('templatemodal').addEventListener('close',()=>{if($('importmodal').open)$('opentemplates').focus({preventScroll:true});});
+$('templatemodal').addEventListener('close',()=>{++guideRequest;if($('importmodal').open)$('opentemplates').focus({preventScroll:true});});
