@@ -62,7 +62,7 @@ def migrate(keys, dbport):
     os.environ.update(DB_USER='grp_app',DB_PASSWORD=keys['grp_app'])
 
 
-def serve(smoke):
+def serve(smoke, home):
     from app.main import app
     http_port = port()
     url = f'http://{HOST}:{http_port}'
@@ -83,7 +83,7 @@ def serve(smoke):
                     with client.open(url+path,timeout=20) as r:
                         assert r.read()
             else:
-                print(url, ' — для остановки нажмите Ctrl+C в этом окне.')
+                (home/'running.url').write_text(url, encoding='ascii')
                 webbrowser.open(url)
             result.append(True)
         finally:
@@ -91,6 +91,14 @@ def serve(smoke):
                 server.should_exit = True
     thread = threading.Thread(target=ready,daemon=True)
     thread.start()
+    def watch_stop():
+        while not server.should_exit:
+            if (home/'stop.request').exists():
+                server.should_exit = True
+                return
+            time.sleep(.25)
+    if not smoke:
+        threading.Thread(target=watch_stop, daemon=True).start()
     try:
         server.run()
     except KeyboardInterrupt:
@@ -130,7 +138,7 @@ def run(home,smoke):
                 with (ROOT/'DEMO.zip').open('rb') as f:
                     check = bundle_import.check_bundle([UploadFile(filename='DEMO.zip',file=f)])
                     assert check['existing'] and check['total']==64
-            serve(smoke)
+            serve(smoke, home)
         finally:
             subprocess.run(ctl+['-w','-m','fast','stop'],check=True)
 
@@ -150,4 +158,22 @@ if __name__=='__main__':
             ], check=True)
             run(Path(tmp), True)
     else:
-        run(Path(os.environ['LOCALAPPDATA'])/'FracLabAnalytics'/'Test-0723', False)
+        home = Path(os.environ['LOCALAPPDATA'])/'FracLabAnalytics'/'Test-0723'
+        home.mkdir(parents=True, exist_ok=True)
+        # Hide all console subprocesses, including PostgreSQL and backup tools.
+        original_popen = subprocess.Popen
+        class HiddenPopen(original_popen):
+            def __init__(self, *args, **kwargs):
+                kwargs['creationflags'] = kwargs.get('creationflags', 0) | subprocess.CREATE_NO_WINDOW
+                super().__init__(*args, **kwargs)
+        subprocess.Popen = HiddenPopen
+        with (home/'launcher.log').open('a', encoding='utf-8', buffering=1) as log:
+            sys.stdout = sys.stderr = log
+            try:
+                run(home, False)
+            except Exception:
+                import traceback
+                traceback.print_exc()
+                raise
+            finally:
+                (home/'running.url').unlink(missing_ok=True)

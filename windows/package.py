@@ -93,7 +93,12 @@ def package():
     subprocess.run([
         compiler,
         '/nologo',
-        '/target:exe',
+        '/target:winexe',
+        '/reference:System.Windows.Forms.dll',
+        '/reference:System.Drawing.dll',
+        '/reference:Microsoft.CSharp.dll',
+        '/codepage:65001',
+        '/win32icon:'+str(root/'windows'/'FracLab.ico'),
         '/platform:x64',
         '/out:'+str(out/'FracLab.exe'),
         str(root / 'windows' / 'Launcher.cs')
