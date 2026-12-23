@@ -96,7 +96,7 @@ def package():
         '/target:exe',
         '/platform:x64',
         '/out:'+str(out/'FracLab.exe'),
-        'windows/Launcher.cs'
+        str(root / 'windows' / 'Launcher.cs')
     ],check=True)
 
     subprocess.run([
